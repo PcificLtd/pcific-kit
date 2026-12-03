@@ -3,7 +3,7 @@
 Shows the two pieces a shop needs to embed or copy PCIFIC UIs into an Astro + Svelte 5 site:
 
 1. A server endpoint that creates a short-lived embed session (`POST /api/v1/embed-sessions`) using your server-side API key (never expose `PCIFIC_TEST_KEY` or `PCIFIC_LIVE_KEY` to the browser).
-2. A Svelte 5 page component that either mounts the `<pcific-safeguard>` custom element from `ui/embed/kit.ts` or imports the copied `ui/frame/tools/Safeguard.svelte` component directly.
+2. A Svelte 5 page component that either mounts the `<pcific-safeguard>` custom element from `ui/shared/embed/kit.ts` or imports the copied `ui/svelte/frame/tools/Safeguard.svelte` component directly.
 
 ## 1. Astro server route (`src/pages/api/pcific/session.ts`)
 
@@ -45,7 +45,7 @@ export const POST: APIRoute = async ({ request }) => {
   let score = $state("");
 
   onMount(async () => {
-    // Load the self-contained embed kit (or host ui/embed/kit.ts in your app).
+    // Load the self-contained embed kit (or host ui/shared/embed/kit.ts in your app).
     await import("https://business.pcific.ai/static/templates/kit.js");
     const response = await fetch("/api/pcific/session", { method: "POST" });
     const data = await response.json();
@@ -80,4 +80,4 @@ export const POST: APIRoute = async ({ request }) => {
 
 ## 3. Copying Svelte components directly instead of using an iframe
 
-If you want full layout control in your own Svelte 5 tree, copy `ui/theme.ts`, `ui/lib/`, `ui/frame/ui/`, `ui/frame/ui.module.css`, and the tool file you need (for example `ui/frame/tools/Safeguard.svelte`) into `src/components/pcific/`. Every import inside `ui/` uses plain relative paths with no private portal dependencies.
+If you want full layout control in your own Svelte 5 tree, copy `ui/shared/` and `ui/svelte/frame/` + `ui/svelte/lib/` as sibling folders (for example `src/components/pcific/shared/` and `src/components/pcific/svelte/`), then import the tool file you need (for example `Safeguard.svelte`). Every import inside `ui/` uses plain relative paths with no private portal dependencies.

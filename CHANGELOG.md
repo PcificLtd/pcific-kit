@@ -2,6 +2,13 @@
 
 All notable changes to `pcific-kit` and `@pcific/sdk` are documented in this file.
 
+## Unreleased
+
+- Added copyable React 18/19 shop UI templates for all six tools (`safeguard`, `orbit`, `ask`, `pixel-trace`, `trust`, `chat`), all 16 UI primitives, and `QrCode.tsx` under `ui/react/`.
+- Reorganised `ui/` cleanly into `ui/shared/` (framework-agnostic styles, theming, emails, API helpers, and `<pcific-*>` custom elements), `ui/svelte/`, and `ui/react/`.
+- Added a React shop integration example in `examples/react/`.
+- Added automated TypeScript typecheck and Vitest test jobs in CI for both `ui/react/` and `ui/svelte/`.
+
 ## 0.1.0
 
 Initial public release of `pcific-kit`:
