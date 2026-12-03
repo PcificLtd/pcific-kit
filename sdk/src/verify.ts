@@ -1,4 +1,12 @@
-import { isJsonObject, isNumber, isString, parseJsonValue, type JsonObject, type JsonValue } from "./json.js";
+import { PcificWebhookError } from "./errors.js";
+import { isBoolean, isJsonObject, isNumber, isString, parseJsonValue, type JsonObject, type JsonValue } from "./json.js";
+import {
+  WEBHOOK_EVENT_TYPES,
+  type PcificWebhookEvent,
+  type WebhookEventError,
+  type WebhookEventType,
+  type WebhookSuggestedEmail,
+} from "./types.js";
 
 export interface Ed25519Jwk {
   kty: "OKP";
@@ -297,6 +305,288 @@ export async function verifyWebhookSignature(
   }
 
   return { valid: true, timestamp: parsed.timestamp };
+}
+
+const WEBHOOK_EVENT_TYPE_SET = new Set<string>(WEBHOOK_EVENT_TYPES);
+
+function isWebhookEventType(value: string): value is WebhookEventType {
+  return WEBHOOK_EVENT_TYPE_SET.has(value);
+}
+
+export interface ParseWebhookEventOptions {
+  toleranceSeconds?: number;
+  now?: number;
+}
+
+/**
+ * Verifies a PCIFIC webhook's `PCIFIC-Signature` header, parses the raw JSON payload,
+ * validates its envelope shape, and returns a narrowed `PcificWebhookEvent` discriminated union.
+ */
+function parseWebhookError(value: JsonValue | undefined): WebhookEventError | null | undefined {
+  if (value === undefined) return undefined;
+
+  if (value === null) return null;
+
+  if (isJsonObject(value) && isString(value.error) && isString(value.code)) {
+    return {
+      error: value.error,
+      code: value.code,
+      tryThis: isString(value.tryThis) ? value.tryThis : undefined,
+    };
+  }
+
+  return undefined;
+}
+
+function parseSuggestedEmail(value: JsonValue | undefined): WebhookSuggestedEmail | null | undefined {
+  if (value === undefined) return undefined;
+
+  if (value === null) return null;
+
+  if (
+    isJsonObject(value) &&
+    isString(value.subject) &&
+    isString(value.body) &&
+    isString(value.pdfUrl) &&
+    isString(value.pdfFileName) &&
+    isString(value.note)
+  ) {
+    return {
+      to: isString(value.to) ? value.to : null,
+      subject: value.subject,
+      body: value.body,
+      sellerLink: isString(value.sellerLink) ? value.sellerLink : null,
+      pdfUrl: value.pdfUrl,
+      pdfFileName: value.pdfFileName,
+      note: value.note,
+    };
+  }
+
+  return undefined;
+}
+
+function parseStringArray(value: JsonValue | undefined): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+
+  return value.filter(isString);
+}
+
+function parseReleasedBy(value: JsonValue | undefined): { type: string; name: string } | undefined {
+  if (isJsonObject(value) && isString(value.type) && isString(value.name)) {
+    return { type: value.type, name: value.name };
+  }
+
+  return undefined;
+}
+
+function buildWebhookEvent(
+  envelope: { id: string; createdAt: string; marketplaceId: string; test: boolean },
+  type: WebhookEventType,
+  data: JsonObject & { id: string; resource: string; status: string },
+): PcificWebhookEvent {
+  switch (type) {
+    case "orbit.draft_ready":
+      return { ...envelope, type, data: { id: data.id, resource: "orbit", status: data.status } };
+    case "orbit.price_ready":
+      return { ...envelope, type, data: { id: data.id, resource: "orbit", status: data.status } };
+    case "orbit.safeguard_ready":
+      return { ...envelope, type, data: { id: data.id, resource: "orbit", status: data.status } };
+    case "orbit.finished":
+      return { ...envelope, type, data: { id: data.id, resource: "orbit", status: data.status } };
+    case "orbit.failed":
+      return {
+        ...envelope,
+        type,
+        data: {
+          id: data.id,
+          resource: "orbit",
+          status: data.status,
+          error: parseWebhookError(data.error),
+        },
+      };
+    case "safeguard.review_finished":
+      return {
+        ...envelope,
+        type,
+        data: {
+          id: data.id,
+          resource: "safeguard",
+          status: data.status,
+          error: parseWebhookError(data.error),
+        },
+      };
+    case "pixeltrace.capture_ready":
+      return { ...envelope, type, data: { id: data.id, resource: "pixeltrace", status: data.status } };
+    case "pixeltrace.capture_completed":
+      return { ...envelope, type, data: { id: data.id, resource: "pixeltrace", status: data.status } };
+    case "ask.document_changed":
+      return { ...envelope, type, data: { id: data.id, resource: "document", status: data.status } };
+    case "message_check.flagged":
+      return { ...envelope, type, data: { id: data.id, resource: "message_check_flag", status: data.status } };
+    case "dispute_pack.ready":
+      return {
+        ...envelope,
+        type,
+        data: {
+          id: data.id,
+          resource: "dispute_pack",
+          status: data.status,
+          disputeId: isString(data.disputeId) ? data.disputeId : undefined,
+          listingCode: isString(data.listingCode) ? data.listingCode : undefined,
+          version: isNumber(data.version) ? data.version : undefined,
+          reportUrl: isString(data.reportUrl) ? data.reportUrl : undefined,
+          pdfUrl: isString(data.pdfUrl) ? data.pdfUrl : undefined,
+          suggestedEmail: parseSuggestedEmail(data.suggestedEmail),
+          error: parseWebhookError(data.error),
+        },
+      };
+    case "dispute_pack.released":
+      return {
+        ...envelope,
+        type,
+        data: {
+          id: data.id,
+          resource: "dispute_pack",
+          status: data.status,
+          releaseId: isString(data.releaseId) ? data.releaseId : undefined,
+          disputeId: isString(data.disputeId) ? data.disputeId : undefined,
+          listingCode: isString(data.listingCode) ? data.listingCode : undefined,
+          version: isNumber(data.version) ? data.version : undefined,
+          sections: parseStringArray(data.sections),
+          delivery: isString(data.delivery) ? data.delivery : undefined,
+          link: isString(data.link) ? data.link : data.link === null ? null : undefined,
+          linkShown: isBoolean(data.linkShown) ? data.linkShown : undefined,
+          expiresAt: isString(data.expiresAt) ? data.expiresAt : data.expiresAt === null ? null : undefined,
+          pdfUrl: isString(data.pdfUrl) ? data.pdfUrl : undefined,
+          releasedBy: parseReleasedBy(data.releasedBy),
+          revokedAt: isString(data.revokedAt) ? data.revokedAt : data.revokedAt === null ? null : undefined,
+          suggestedEmail: parseSuggestedEmail(data.suggestedEmail),
+        },
+      };
+    case "dispute_pack.email_problem":
+      return {
+        ...envelope,
+        type,
+        data: {
+          id: data.id,
+          resource: "dispute_pack",
+          status: data.status,
+          disputeId: isString(data.disputeId) ? data.disputeId : undefined,
+          listingCode: isString(data.listingCode) ? data.listingCode : undefined,
+          emailId: isString(data.emailId) ? data.emailId : undefined,
+          email: isString(data.email) ? data.email : undefined,
+          to: isString(data.to) ? data.to : undefined,
+          problem: isString(data.problem) ? data.problem : undefined,
+          message: isString(data.message) ? data.message : undefined,
+        },
+      };
+    case "webhook.test":
+      return { ...envelope, type, data: { id: data.id, resource: "test", status: data.status } };
+  }
+}
+
+export async function parseWebhookEvent(
+  rawBody: string | Uint8Array,
+  signatureHeader: string | null | undefined,
+  secret: string,
+  options: ParseWebhookEventOptions = {},
+): Promise<PcificWebhookEvent> {
+  const sig = await verifyWebhookSignature({
+    rawBody,
+    signatureHeader,
+    secret,
+    toleranceSeconds: options.toleranceSeconds,
+    now: options.now,
+  });
+
+  if (!sig.valid) {
+    if (sig.reason === "timestamp_out_of_range") {
+      throw new PcificWebhookError(
+        "The webhook signature timestamp is outside the allowed tolerance window.",
+        {
+          code: "WEBHOOK_SIGNATURE_EXPIRED",
+          reason: sig.reason,
+          tryThis:
+            "Check your server clock synchronization (NTP) or pass a larger toleranceSeconds option if replaying archived deliveries.",
+        },
+      );
+    }
+
+    if (sig.reason === "invalid_header") {
+      throw new PcificWebhookError(
+        "The PCIFIC-Signature header is missing or malformed.",
+        {
+          code: "WEBHOOK_SIGNATURE_MISSING",
+          reason: sig.reason,
+          tryThis:
+            'Pass the exact "PCIFIC-Signature" request header value (format "t=<unix>,v1=<hex>") to parseEvent().',
+        },
+      );
+    }
+
+    throw new PcificWebhookError(
+      "The webhook signature does not match the raw request body and secret.",
+      {
+        code: "WEBHOOK_SIGNATURE_INVALID",
+        reason: sig.reason,
+        tryThis:
+          "Pass the exact raw body bytes before JSON parsing and verify you are using the signing secret for this webhook endpoint.",
+      },
+    );
+  }
+
+  const text = isStringBody(rawBody) ? rawBody : TEXT_DECODER.decode(rawBody);
+  let parsed: JsonValue;
+
+  try {
+    parsed = parseJsonValue(text);
+  } catch {
+    throw new PcificWebhookError("The webhook body is not valid JSON.", {
+      code: "WEBHOOK_INVALID_JSON",
+      reason: "invalid_json",
+      tryThis: "Pass the raw UTF-8 JSON body received from PCIFIC without modifying or re-encoding it.",
+    });
+  }
+
+  if (
+    !isJsonObject(parsed) ||
+    !isString(parsed.id) ||
+    !isString(parsed.createdAt) ||
+    !isString(parsed.marketplaceId) ||
+    !isBoolean(parsed.test) ||
+    !isString(parsed.type) ||
+    !isWebhookEventType(parsed.type) ||
+    !isJsonObject(parsed.data) ||
+    !isString(parsed.data.id) ||
+    !isString(parsed.data.resource) ||
+    !isString(parsed.data.status)
+  ) {
+    throw new PcificWebhookError(
+      "The webhook payload does not match PCIFIC's webhook event envelope.",
+      {
+        code: "WEBHOOK_INVALID_PAYLOAD",
+        reason: "invalid_payload",
+        tryThis:
+          "Ensure the request originated from PCIFIC and includes id, createdAt, marketplaceId, test, a known type, and data.{id, resource, status}.",
+      },
+    );
+  }
+
+  return buildWebhookEvent(
+    {
+      id: parsed.id,
+      createdAt: parsed.createdAt,
+      marketplaceId: parsed.marketplaceId,
+      test: parsed.test,
+    },
+    parsed.type,
+    {
+      ...parsed.data,
+      id: parsed.data.id,
+      resource: parsed.data.resource,
+      status: parsed.data.status,
+    },
+  );
 }
 
 async function fetchJwks(

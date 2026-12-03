@@ -1,6 +1,6 @@
 import { parseJsonValue, type JsonValue } from "./json.js";
 
-export interface SseFrame<T extends JsonValue = JsonValue> {
+export interface SseFrame<T = JsonValue> {
   event: string;
   data: T;
   rawData: string;
@@ -19,7 +19,7 @@ function tryParseFrameData(raw: string): JsonValue {
  * Decodes a Server-Sent Events (text/event-stream) ReadableStream into structured frames,
  * handling arbitrary chunk splits, multi-byte UTF-8 sequences, CRLF/LF line endings, and comments.
  */
-export async function* parseSseStream<T extends JsonValue = JsonValue>(
+export async function* parseSseStream<T = JsonValue>(
   stream: ReadableStream<Uint8Array>,
 ): AsyncGenerator<SseFrame<T>, void, undefined> {
   const reader = stream.getReader();

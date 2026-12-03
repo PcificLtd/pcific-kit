@@ -47,7 +47,7 @@ const pcific = createPcificClient({
 const check = await pcific.messageCheck.check({
   conversationId: "conv_8812",
   text: "Can you send me your WhatsApp number so we can pay off-site?",
-  sender: { id: "buyer_42", role: "buyer" },
+  sender: { id: "buyer_42" },
 });
 console.log(check.verdict, check.maskedText);
 ```
@@ -57,7 +57,7 @@ Set `PCIFIC_TEST_KEY=pcific_test_...` locally (free within the daily test allowa
 ## What is in this repository
 
 - **`cli/`**: `pcific`, a zero-dependency Node.js CLI (`npx pcific init`, `login`, `logout`, `whoami`, `sync`, `doctor`, `search`, `api`, `schema push`, `usage`, `stats`, `logs`, `docs`, `mcp`, `webhooks`, `go-live`) for humans and coding agents.
-- **`sdk/`**: `@pcific/sdk`, a zero-dependency TypeScript client for Node.js 22+ and modern runtimes, with typed endpoints, Server-Sent Events (SSE) streaming helpers, typed PCIFIC Kit web-component loader (`@pcific/sdk/kit`), and webhook/receipt verification (`@pcific/sdk/verify`).
+- **`sdk/`**: `@pcific/sdk`, a zero-dependency TypeScript client for Node.js 22+ and modern runtimes, with typed endpoints, Server-Sent Events (SSE) streaming helpers, framework-agnostic route handlers (`@pcific/sdk/handlers`), typed PCIFIC Kit web-component loader (`@pcific/sdk/kit`), and webhook/receipt verification (`@pcific/sdk/verify`).
 - **`skills/`**: Open-source Agent Skill (`skills/pcific/SKILL.md`) teaching coding agents how to use `pcific` safely on test keys.
 - **`ui/`**: Copyable shop UI templates split into `ui/shared/` (CSS modules, WCAG AA contrast theme helpers in `theme.ts`, inline-styled email templates in `emails.ts`, API helpers, and the framework-agnostic `<pcific-*>` custom-element embed script in `embed/kit.ts`), `ui/svelte/` (Svelte 5 components), and `ui/react/` (React 18/19 components). Every import is plain relative so you can copy files straight into your app.
 - **`openapi/`**: Canonical OpenAPI 3.1 specification (`openapi.json`) built from PCIFIC's route definitions.
