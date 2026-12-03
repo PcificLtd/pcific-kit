@@ -1,0 +1,38 @@
+/* The tool frame's page. Colours come from the shop's theme (theme.ts). */
+@import "@fontsource-variable/hanken-grotesk/wght.css";
+@import "@fontsource-variable/schibsted-grotesk/wght.css";
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/work-sans/wght.css";
+
+:root {
+  /* The tools' corners. Each follows the shop's own --pt-radius, with a floor where a square would look broken. */
+  --pt-pill: 999px;
+  --pt-radius-tiny: 4px;
+  --pt-radius-photo: max(10px, var(--pt-radius-small));
+  --pt-radius-qr: max(18px, var(--pt-radius));
+  --pt-radius-bubble: 18px 18px 4px 18px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; background: transparent; }
+
+body {
+  font: 15px/1.55 var(--pt-font);
+  color: var(--pt-text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-wrap: anywhere;
+}
+
+html[data-launcher="true"], html[data-launcher="true"] body { height: 100%; }
+
+button, input, textarea, select { font: inherit; color: inherit; }
+
+img { max-width: 100%; display: block; }
+
+a { color: inherit; text-underline-offset: 3px; }
+
+:focus-visible { outline: 2px solid var(--pt-accent); outline-offset: 3px; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
