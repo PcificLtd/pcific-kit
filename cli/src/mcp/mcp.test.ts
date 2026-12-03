@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
@@ -65,11 +65,16 @@ describe("MCP JSON-RPC handler", () => {
       "pcific_doctor",
       "pcific_check_changelog",
       "pcific_get_docs",
+      "pcific_search_api",
+      "pcific_describe_api",
       "pcific_schema_status",
       "pcific_test_safeguard",
       "pcific_test_orbit",
       "pcific_test_ask",
       "pcific_test_message_check",
+      "pcific_test_pixel_trace",
+      "pcific_test_dispute_pack",
+      "pcific_smoke",
       "pcific_list_logs",
       "pcific_get_log",
     ]);
@@ -501,6 +506,303 @@ describe("MCP JSON-RPC handler", () => {
       expect(text).not.toContain("arbitrary_token");
       expect(text).toContain("pcific_test_***");
       expect(text).toContain("whsec_***");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("supports pcific_search_api, pcific_describe_api, pcific_test_pixel_trace (with retract), pcific_test_dispute_pack, pcific_smoke, and stub: true header", async () => {
+    const testKey = "pcific_test_v03_mcp_key_1234";
+    const seenHeaders: Array<{ path: string; method: string; stub: string | null }> = [];
+
+    const mockFetch: typeof globalThis.fetch = async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      const method = init?.method ?? "GET";
+      const headers = new Headers(init?.headers);
+      seenHeaders.push({
+        path: url.pathname,
+        method,
+        stub: headers.get("x-pcific-test-ai"),
+      });
+
+      if (url.pathname === "/api/v1/key") {
+        return new Response(
+          JSON.stringify({
+            id: "key_1",
+            kind: "test",
+            can: ["message-check", "ask-pcific", "safeguard", "orbit", "pixel-trace", "dispute-pack"],
+          }),
+          { status: 200 },
+        );
+      }
+
+      if (method === "POST" && url.pathname === "/api/v1/pixel-trace/captures") {
+        return new Response(JSON.stringify({ id: "cap_99", code: "PT-99", status: "open" }), {
+          status: 201,
+        });
+      }
+
+      if (method === "POST" && url.pathname === "/api/v1/pixel-trace/captures/cap_99/retract") {
+        return new Response(JSON.stringify({ id: "cap_99", status: "retracted" }), { status: 200 });
+      }
+
+      if (method === "POST" && url.pathname === "/api/v1/dispute-pack/sales") {
+        return new Response(JSON.stringify({ listing: { code: "LST-99" }, sale: { id: "sale_99" } }), {
+          status: 201,
+        });
+      }
+
+      if (method === "POST" && url.pathname === "/api/v1/dispute-pack/disputes") {
+        return new Response(JSON.stringify({ id: "dp_42", status: "queued" }), { status: 202 });
+      }
+
+      if (method === "POST" && url.pathname === "/api/v1/safeguard/reviews") {
+        return new Response(JSON.stringify({ reviewId: "rev_s", status: "done", passed: true }), {
+          status: 200,
+        });
+      }
+
+      if (method === "POST" && url.pathname === "/api/v1/listings") {
+        return new Response(
+          JSON.stringify({ runId: "run_s", status: "listing", processing: false }),
+          { status: 200 },
+        );
+      }
+
+      if (method === "POST" && url.pathname === "/api/v1/ask-pcific") {
+        return new Response(JSON.stringify({ status: "answered", answer: "Stub answer" }), {
+          status: 200,
+        });
+      }
+
+      if (method === "POST" && url.pathname === "/api/v1/message-check") {
+        return new Response(JSON.stringify({ verdict: "allow" }), { status: 200 });
+      }
+
+      return new Response(JSON.stringify({ code: "NOT_FOUND", error: "nope" }), { status: 404 });
+    };
+
+    const handle = createMcpHandler({
+      baseUrl: "https://business.pcific.ai",
+      env: { PCIFIC_TEST_KEY: testKey },
+      fetch: mockFetch,
+    });
+
+    // Offline API search & describe require no network call
+    const searchRes = await handle({
+      jsonrpc: "2.0",
+      id: 100,
+      method: "tools/call",
+      params: { name: "pcific_search_api", arguments: { query: "safeguard settings", limit: 3 } },
+    });
+
+    const searchPayload = JSON.parse(getToolResult(searchRes).content[0].text);
+    expect(searchPayload.results.length).toBeGreaterThan(0);
+    expect(searchPayload.results[0].operationId).toContain("safeguard");
+
+    const describeRes = await handle({
+      jsonrpc: "2.0",
+      id: 101,
+      method: "tools/call",
+      params: { name: "pcific_describe_api", arguments: { operation: "put-safeguard-settings" } },
+    });
+
+    const describePayload = JSON.parse(getToolResult(describeRes).content[0].text);
+    expect(describePayload.operationId).toBe("put-safeguard-settings");
+    expect(describePayload.method).toBe("PUT");
+
+    // Redaction must NOT corrupt new tool names
+    expect(
+      redactSecret("tools: pcific_test_pixel_trace, pcific_test_dispute_pack"),
+    ).toBe("tools: pcific_test_pixel_trace, pcific_test_dispute_pack");
+
+    // PixelTrace create + retract with stub: true
+    const ptRes = await handle({
+      jsonrpc: "2.0",
+      id: 102,
+      method: "tools/call",
+      params: {
+        name: "pcific_test_pixel_trace",
+        arguments: { listingId: "lst_1", listingTitle: "Vintage Camera", retract: true, stub: true },
+      },
+    });
+
+    const ptPayload = JSON.parse(getToolResult(ptRes).content[0].text);
+    expect(ptPayload.capture.id).toBe("cap_99");
+    expect(ptPayload.retracted).toBe(true);
+
+    // Dispute Pack with stub: true
+    const dpRes = await handle({
+      jsonrpc: "2.0",
+      id: 103,
+      method: "tools/call",
+      params: {
+        name: "pcific_test_dispute_pack",
+        arguments: {
+          listingRef: "lst_1",
+          buyerId: "buyer_1",
+          orderId: "ord_1",
+          disputeId: "disp_1",
+          reason: "item_not_as_described",
+          stub: true,
+        },
+      },
+    });
+
+    expect(JSON.parse(getToolResult(dpRes).content[0].text).id).toBe("dp_42");
+
+    // Safeguard, Orbit, Ask, Message Check with stub: true
+    for (const [toolName, toolArgs] of [
+      ["pcific_test_safeguard", { listing: { title: "Watch" }, stub: true }],
+      ["pcific_test_orbit", { notes: "Watch notes", stub: true }],
+      ["pcific_test_ask", { question: "Returns?", stub: true }],
+      ["pcific_test_message_check", { text: "Hello", stub: true }],
+    ] as const) {
+      const res = await handle({
+        jsonrpc: "2.0",
+        id: 104,
+        method: "tools/call",
+        params: { name: toolName, arguments: toolArgs },
+      });
+
+      expect(getToolResult(res).isError).toBeUndefined();
+    }
+
+    // Smoke check tool
+    const smokeRes = await handle({
+      jsonrpc: "2.0",
+      id: 105,
+      method: "tools/call",
+      params: { name: "pcific_smoke", arguments: {} },
+    });
+
+    const smokePayload = JSON.parse(getToolResult(smokeRes).content[0].text);
+    expect(smokePayload.ok).toBe(true);
+    expect(smokePayload.results.length).toBe(6);
+
+    // Verify stub header was sent on all tool POST calls
+    const postStubCalls = seenHeaders.filter((h) => h.method === "POST");
+    expect(postStubCalls.length).toBeGreaterThanOrEqual(7);
+    expect(postStubCalls.every((h) => h.stub === "stub")).toBe(true);
+  });
+
+  it("supports pcific mcp install with --dry-run and non-destructive JSON merging", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pcific-mcp-install-"));
+
+    try {
+      writeFileSync(
+        join(dir, ".mcp.json"),
+        JSON.stringify({ mcpServers: { other: { command: "node", args: ["other.js"] } } }),
+      );
+      writeFileSync(join(dir, "AGENTS.md"), "# Agent Guidelines\n");
+
+      const dryOut = new PassThrough();
+      const dryChunks: string[] = [];
+      dryOut.on("data", (chunk: Buffer) => dryChunks.push(chunk.toString("utf8")));
+
+      const dryCode = await runMcpCommand(["install", "--dry-run", "--json"], {
+        cwd: dir,
+        stdout: dryOut,
+        stderr: new PassThrough(),
+        env: {},
+      });
+
+      expect(dryCode).toBe(0);
+      const dryJson = JSON.parse(dryChunks.join(""));
+      expect(dryJson.dryRun).toBe(true);
+      expect(dryJson.changes.length).toBeGreaterThan(0);
+
+      // Dry-run must NOT modify .mcp.json
+      const afterDry = JSON.parse(
+        (await import("node:fs")).readFileSync(join(dir, ".mcp.json"), "utf8"),
+      );
+
+      expect(afterDry.mcpServers.pcific).toBeUndefined();
+
+      const applyOut = new PassThrough();
+      const applyChunks: string[] = [];
+      applyOut.on("data", (chunk: Buffer) => applyChunks.push(chunk.toString("utf8")));
+
+      const applyCode = await runMcpCommand(["install", "--json"], {
+        cwd: dir,
+        stdout: applyOut,
+        stderr: new PassThrough(),
+        env: { PCIFIC_TEST_KEY: "pcific_test_must_not_be_written_to_json" },
+      });
+
+      expect(applyCode).toBe(0);
+      const mergedText = (await import("node:fs")).readFileSync(join(dir, ".mcp.json"), "utf8");
+      expect(mergedText).not.toContain("pcific_test_");
+      const merged = JSON.parse(mergedText);
+      expect(merged.mcpServers.other).toEqual({ command: "node", args: ["other.js"] });
+      expect(merged.mcpServers.pcific).toEqual({ command: "npx", args: ["-y", "pcific", "mcp"] });
+
+      const agentsText = (await import("node:fs")).readFileSync(join(dir, "AGENTS.md"), "utf8");
+      expect(agentsText).toContain("# Agent Guidelines");
+      expect(agentsText).toContain("PCIFIC.md");
+      expect(agentsText).toContain("SKILL.md");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves existing per-server settings (such as env and cwd) when updating mcpServers.pcific", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pcific-mcp-preserve-"));
+
+    try {
+      writeFileSync(
+        join(dir, ".mcp.json"),
+        JSON.stringify(
+          {
+            mcpServers: {
+              pcific: {
+                command: "npx",
+                args: ["pcific", "mcp"],
+                env: {
+                  PCIFIC_TEST_KEY: "pcific_test_existing_preserved_1234",
+                  PCIFIC_BASE_URL: "http://127.0.0.1:4321",
+                },
+                cwd: "./shop",
+              },
+              other: { command: "node", args: ["other.js"] },
+            },
+          },
+          null,
+          2,
+        ),
+      );
+
+      const out = new PassThrough();
+
+      const code = await runMcpCommand(["install", "--json"], {
+        cwd: dir,
+        stdout: out,
+        stderr: new PassThrough(),
+      });
+
+      expect(code).toBe(0);
+
+      // SAFETY: .mcp.json written by installMcpAgentSetup is valid JSON.
+      const updated = JSON.parse(readFileSync(join(dir, ".mcp.json"), "utf8")) as {
+        mcpServers: {
+          pcific: {
+            command: string;
+            args: string[];
+            env?: Record<string, string>;
+            cwd?: string;
+          };
+          other: { command: string; args: string[] };
+        };
+      };
+
+      expect(updated.mcpServers.pcific.command).toBe("npx");
+      expect(updated.mcpServers.pcific.args).toEqual(["-y", "pcific", "mcp"]);
+      expect(updated.mcpServers.pcific.env).toEqual({
+        PCIFIC_TEST_KEY: "pcific_test_existing_preserved_1234",
+        PCIFIC_BASE_URL: "http://127.0.0.1:4321",
+      });
+      expect(updated.mcpServers.pcific.cwd).toBe("./shop");
+      expect(updated.mcpServers.other).toEqual({ command: "node", args: ["other.js"] });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

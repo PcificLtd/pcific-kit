@@ -1,11 +1,22 @@
 import { randomUUID } from "node:crypto";
 import {
+  findOperation,
+  loadOpenApiCatalog,
+  searchOperations,
+} from "../api/catalog.js";
+import {
   BaseUrlError,
   DEFAULT_BASE_URL,
   normalizeBaseUrl,
   readMergedEnv,
   redactSecrets,
 } from "../api/run.js";
+import {
+  parseSmokeToolsCsv,
+  runSmokeSuite,
+  SMOKE_TOOLS,
+  type SmokeToolName,
+} from "../commands/smoke.js";
 
 export type McpJsonValue =
   | string
@@ -208,6 +219,7 @@ async function callApiJson(
     query?: Record<string, string | number | boolean | undefined>;
     body?: McpJsonValue;
     idempotent?: boolean;
+    stub?: boolean;
   },
 ): Promise<ApiCallOutcome> {
   const url = buildUrl(ctx.baseUrl, params.path, params.query, params.marketplaceId);
@@ -222,6 +234,10 @@ async function callApiJson(
 
   if (params.idempotent) {
     headers.set("Idempotency-Key", randomUUID());
+  }
+
+  if (params.stub) {
+    headers.set("X-PCIFIC-Test-AI", "stub");
   }
 
   let bodyText: string | undefined;
@@ -364,6 +380,44 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
+    name: "pcific_search_api",
+    description:
+      "Search all bundled PCIFIC OpenAPI operations offline with zero network calls (no API key required).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          description: 'Search keywords, for example "safeguard settings" or "webhooks".',
+        },
+        limit: {
+          type: "number",
+          description: "Maximum number of matching operations to return (default 10).",
+        },
+        tag: {
+          type: "string",
+          description: 'Optional OpenAPI tag filter, for example "Safeguard".',
+        },
+      },
+      required: ["query"],
+    },
+  },
+  {
+    name: "pcific_describe_api",
+    description:
+      "Describe one PCIFIC OpenAPI operation offline with resolved parameters, JSON schema, and example body (no API key required).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        operation: {
+          type: "string",
+          description: 'Operation ID (for example "put-safeguard-settings") or "METHOD /path".',
+        },
+      },
+      required: ["operation"],
+    },
+  },
+  {
     name: "pcific_schema_status",
     description:
       "Inspect the working schema draft categories, diff comparison against published version, and catalogue status.",
@@ -390,6 +444,10 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         },
         sellerNotes: { type: "string", description: "Optional seller notes." },
         review: { type: "boolean", description: "Whether to include seller review guidance." },
+        stub: {
+          type: "boolean",
+          description: "When true, sends X-PCIFIC-Test-AI: stub so the request is free and does not consume the daily test cap.",
+        },
         marketplaceId: { type: "string", description: "Optional shop ID." },
         timeoutMs: { type: "number", description: "Maximum polling wait in milliseconds (default 60000)." },
         pollIntervalMs: { type: "number", description: "Polling interval in milliseconds (default 1000)." },
@@ -414,6 +472,10 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         category: { type: "string", description: "Optional category name." },
         price: { type: "boolean", description: "Whether to estimate price." },
         safeguard: { type: "boolean", description: "Whether to run Safeguard on the draft." },
+        stub: {
+          type: "boolean",
+          description: "When true, sends X-PCIFIC-Test-AI: stub so the request is free and does not consume the daily test cap.",
+        },
         marketplaceId: { type: "string", description: "Optional shop ID." },
         timeoutMs: { type: "number", description: "Maximum polling wait in milliseconds (default 60000)." },
         pollIntervalMs: { type: "number", description: "Polling interval in milliseconds (default 1000)." },
@@ -430,6 +492,10 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         quotes: { type: "boolean", description: "Include supporting quotes." },
         conversationId: { type: "string", description: "Optional conversation ID." },
         item: { type: "object", description: "Optional item context object." },
+        stub: {
+          type: "boolean",
+          description: "When true, sends X-PCIFIC-Test-AI: stub so the request is free and does not consume the daily test cap.",
+        },
         marketplaceId: { type: "string", description: "Optional shop ID." },
       },
       required: ["question"],
@@ -445,9 +511,74 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         conversationId: { type: "string", description: "Optional conversation ID." },
         sender: { type: "object", description: "Optional sender metadata." },
         context: { type: "object", description: "Optional conversation context." },
+        stub: {
+          type: "boolean",
+          description: "When true, sends X-PCIFIC-Test-AI: stub so the request is free and does not consume the daily test cap.",
+        },
         marketplaceId: { type: "string", description: "Optional shop ID." },
       },
       required: ["text"],
+    },
+  },
+  {
+    name: "pcific_test_pixel_trace",
+    description:
+      "Create a test PixelTrace capture session (POST /api/v1/pixel-trace/captures) and optionally retract it cleanly.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        listingId: { type: "string", description: "Your listing ID (1 to 120 characters)." },
+        listingTitle: { type: "string", description: "Optional listing title shown on the camera page." },
+        listingRef: { type: "string", description: "Optional Dispute Pack listing reference." },
+        retract: {
+          type: "boolean",
+          description: "When true, immediately retracts the test capture session afterwards.",
+        },
+        stub: {
+          type: "boolean",
+          description: "When true, sends X-PCIFIC-Test-AI: stub so the request is free.",
+        },
+        marketplaceId: { type: "string", description: "Optional shop ID." },
+      },
+      required: ["listingId"],
+    },
+  },
+  {
+    name: "pcific_test_dispute_pack",
+    description: "Start a test Dispute Pack run (POST /api/v1/dispute-pack/disputes).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        listingRef: { type: "string", description: "Your listing reference ID." },
+        buyerId: { type: "string", description: "Opaque buyer ID." },
+        orderId: { type: "string", description: "Your order ID." },
+        disputeId: { type: "string", description: "Your unique dispute ID." },
+        reason: { type: "string", description: "Dispute reason code or label." },
+        note: { type: "string", description: "Optional internal note." },
+        sellerEmail: { type: "string", description: "Optional seller team email for test mode." },
+        stub: {
+          type: "boolean",
+          description: "When true, sends X-PCIFIC-Test-AI: stub so the request is free and does not consume the daily test cap.",
+        },
+        marketplaceId: { type: "string", description: "Optional shop ID." },
+      },
+      required: ["listingRef", "buyerId", "orderId", "disputeId", "reason"],
+    },
+  },
+  {
+    name: "pcific_smoke",
+    description:
+      "Run a free end-to-end smoke check (X-PCIFIC-Test-AI: stub) across all tools permitted by your test key.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tools: {
+          type: "array",
+          items: { type: "string" },
+          description: `Optional subset of tools to test (${SMOKE_TOOLS.join(", ")}).`,
+        },
+        marketplaceId: { type: "string", description: "Optional shop ID." },
+      },
     },
   },
   {
@@ -619,6 +750,102 @@ export async function executeMcpTool(
     }
   }
 
+  if (name === "pcific_search_api") {
+    const query = asNonEmptyString(args.query) ?? "";
+    const tag = asNonEmptyString(args.tag);
+    const limit = Math.min(50, Math.floor(asPositiveNumber(args.limit, 10)));
+
+    if (!query && !tag) {
+      return toResult(
+        {
+          code: "MISSING_QUERY",
+          error: "query is required.",
+          tryThis: 'Pass a search phrase such as {"query": "safeguard settings"}.',
+        },
+        true,
+      );
+    }
+
+    const catalog = loadOpenApiCatalog();
+    const rawResults = searchOperations(catalog, query, tag ? catalog.operations.length : limit);
+    const results: McpJsonObject[] = [];
+
+    for (const entry of rawResults) {
+      if (tag && !entry.operation.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) {
+        continue;
+      }
+
+      results.push({
+        operationId: entry.operation.operationId,
+        method: entry.operation.method,
+        path: entry.operation.path,
+        tags: entry.operation.tags,
+        summary: entry.operation.summary,
+        describe: `pcific api describe ${entry.operation.operationId}`,
+      });
+
+      if (results.length >= limit) break;
+    }
+
+    return toResult({ query, total: results.length, results });
+  }
+
+  if (name === "pcific_describe_api") {
+    const opName = asNonEmptyString(args.operation);
+
+    if (!opName) {
+      return toResult(
+        {
+          code: "INVALID_FIELD",
+          error: "operation is required.",
+          tryThis: 'Pass an operationId such as "put-safeguard-settings" or "PUT /api/v1/safeguard/settings".',
+        },
+        true,
+      );
+    }
+
+    const catalog = loadOpenApiCatalog();
+    const operation = findOperation(catalog, opName);
+
+    if (!operation) {
+      const suggestions = searchOperations(catalog, opName, 5).map(
+        (entry) => entry.operation.operationId,
+      );
+
+      return toResult(
+        {
+          code: "OPERATION_NOT_FOUND",
+          error: `Unknown PCIFIC API operation "${opName}".`,
+          tryThis:
+            suggestions.length > 0
+              ? `Try one of: ${suggestions.join(", ")}, or call pcific_search_api.`
+              : "Call pcific_search_api to find valid operation IDs.",
+        },
+        true,
+      );
+    }
+
+    // SAFETY: OpenApiOperation fields are plain JSON-compatible objects and primitives.
+    const serialized = parseMcpJsonValue(
+      JSON.stringify({
+        operationId: operation.operationId,
+        method: operation.method,
+        path: operation.path,
+        tags: operation.tags,
+        summary: operation.summary,
+        description: operation.description,
+        idempotent: operation.idempotent,
+        parameters: operation.parameters,
+        requestBodyRequired: operation.requestBodyRequired,
+        requestBodyContentTypes: operation.requestBodyContentTypes,
+        requestBodySchema: operation.requestBodySchema ?? null,
+        exampleBody: operation.exampleBody ?? null,
+      }),
+    );
+
+    return toResult(serialized);
+  }
+
   const auth = resolveMcpTestKey(ctx.cwd, ctx.env);
 
   if (auth.error || !auth.apiKey) {
@@ -676,6 +903,7 @@ export async function executeMcpTool(
   }
 
   if (name === "pcific_test_safeguard") {
+    const useStub = args.stub === true;
     const body: McpJsonObject = {};
 
     for (const field of [
@@ -703,6 +931,7 @@ export async function executeMcpTool(
       marketplaceId,
       body,
       idempotent: true,
+      stub: useStub,
     });
 
     if (!createRes.ok) {
@@ -727,6 +956,7 @@ export async function executeMcpTool(
         path: `/api/v1/safeguard/reviews/${encodeURIComponent(reviewId)}`,
         apiKey,
         marketplaceId,
+        stub: useStub,
       });
 
       if (!pollRes.ok) {
@@ -758,6 +988,7 @@ export async function executeMcpTool(
   }
 
   if (name === "pcific_test_orbit") {
+    const useStub = args.stub === true;
     const body: McpJsonObject = {};
 
     for (const field of [
@@ -784,6 +1015,7 @@ export async function executeMcpTool(
       marketplaceId,
       body,
       idempotent: true,
+      stub: useStub,
     });
 
     if (!createRes.ok) {
@@ -808,6 +1040,7 @@ export async function executeMcpTool(
         path: `/api/v1/listings/${encodeURIComponent(runId)}`,
         apiKey,
         marketplaceId,
+        stub: useStub,
       });
 
       if (!pollRes.ok) {
@@ -839,6 +1072,7 @@ export async function executeMcpTool(
   }
 
   if (name === "pcific_test_ask") {
+    const useStub = args.stub === true;
     const question = asNonEmptyString(args.question);
 
     if (!question) {
@@ -869,12 +1103,14 @@ export async function executeMcpTool(
       marketplaceId,
       body,
       idempotent: true,
+      stub: useStub,
     });
 
     return toResult(res.ok ? res.data : res.error, !res.ok, apiKey);
   }
 
   if (name === "pcific_test_message_check") {
+    const useStub = args.stub === true;
     const text = asNonEmptyString(args.text);
 
     if (!text) {
@@ -905,9 +1141,169 @@ export async function executeMcpTool(
       marketplaceId,
       body,
       idempotent: true,
+      stub: useStub,
     });
 
     return toResult(res.ok ? res.data : res.error, !res.ok, apiKey);
+  }
+
+  if (name === "pcific_test_pixel_trace") {
+    const useStub = args.stub === true;
+    const listingId = asNonEmptyString(args.listingId);
+
+    if (!listingId) {
+      return toResult(
+        {
+          code: "INVALID_FIELD",
+          error: "listingId is required.",
+          tryThis: 'Provide a non-empty "listingId" string (1 to 120 characters).',
+        },
+        true,
+        apiKey,
+      );
+    }
+
+    const body: McpJsonObject = {};
+    body.listingId = listingId;
+
+    for (const field of ["listingTitle", "listingRef"]) {
+      const value = args[field];
+
+      if (value !== undefined) body[field] = value;
+    }
+
+    const createRes = await callApiJson(effectiveCtx, {
+      method: "POST",
+      path: "/api/v1/pixel-trace/captures",
+      apiKey,
+      marketplaceId,
+      body,
+      idempotent: true,
+      stub: useStub,
+    });
+
+    if (!createRes.ok) {
+      return toResult(createRes.error, true, apiKey);
+    }
+
+    const capture = asRecord(createRes.data);
+
+    if (args.retract === true) {
+      const captureId = asNonEmptyString(capture.id) ?? asNonEmptyString(capture.captureId);
+
+      if (captureId) {
+        const retractRes = await callApiJson(effectiveCtx, {
+          method: "POST",
+          path: `/api/v1/pixel-trace/captures/${encodeURIComponent(captureId)}/retract`,
+          apiKey,
+          marketplaceId,
+          idempotent: true,
+          stub: useStub,
+        });
+
+        if (!retractRes.ok) {
+          return toResult(
+            {
+              capture,
+              retracted: false,
+              retractError: apiOutcomeValue(retractRes),
+            },
+            true,
+            apiKey,
+          );
+        }
+
+        return toResult(
+          {
+            capture,
+            retracted: true,
+            retractResult: retractRes.data ?? null,
+          },
+          false,
+          apiKey,
+        );
+      }
+    }
+
+    return toResult({ capture, retracted: false }, false, apiKey);
+  }
+
+  if (name === "pcific_test_dispute_pack") {
+    const useStub = args.stub === true;
+    const requiredFields = ["listingRef", "buyerId", "orderId", "disputeId", "reason"] as const;
+    const body: McpJsonObject = {};
+
+    for (const field of requiredFields) {
+      const value = asNonEmptyString(args[field]);
+
+      if (!value) {
+        return toResult(
+          {
+            code: "INVALID_FIELD",
+            error: `${field} is required.`,
+            tryThis: `Provide a non-empty "${field}" string.`,
+          },
+          true,
+          apiKey,
+        );
+      }
+
+      body[field] = value;
+    }
+
+    for (const field of ["note", "sellerEmail"]) {
+      const value = args[field];
+
+      if (value !== undefined) body[field] = value;
+    }
+
+    const res = await callApiJson(effectiveCtx, {
+      method: "POST",
+      path: "/api/v1/dispute-pack/disputes",
+      apiKey,
+      marketplaceId,
+      body,
+      idempotent: true,
+      stub: useStub,
+    });
+
+    return toResult(res.ok ? res.data : res.error, !res.ok, apiKey);
+  }
+
+  if (name === "pcific_smoke") {
+    let toolsFilter: SmokeToolName[] | undefined;
+
+    if (Array.isArray(args.tools) && args.tools.length > 0) {
+      const rawList = args.tools.filter((entry): entry is string => isMcpString(entry));
+      const parsed = parseSmokeToolsCsv(rawList.join(","));
+
+      if (!parsed.ok) {
+        return toResult(
+          {
+            code: "INVALID_TOOL",
+            error: parsed.error,
+            tryThis: parsed.tryThis,
+          },
+          true,
+          apiKey,
+        );
+      }
+
+      toolsFilter = parsed.tools;
+    }
+
+    const suite = await runSmokeSuite({
+      cwd: ctx.cwd,
+      baseUrl: effectiveCtx.baseUrl,
+      marketplaceId,
+      tools: toolsFilter,
+      env: ctx.env,
+      fetch: effectiveCtx.fetch,
+    });
+
+    const payload = parseMcpJsonValue(JSON.stringify(suite));
+
+    return toResult(payload, !suite.ok, apiKey);
   }
 
   if (name === "pcific_list_logs") {

@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { detectProject } from "../detect.js";
 import {
@@ -13,9 +13,11 @@ import {
   startKeyLink,
   waitForKeyLink,
 } from "../keyLink.js";
+import { installMcpAgentSetup, type McpInstallResult } from "../mcp/install.js";
 import {
   buildPcificGuide,
   formatIsoDate,
+  hasGeneratedStamp,
   packageInstallCommand,
   resolveInsideWorkspace,
   runPackageManagerCommand,
@@ -35,6 +37,8 @@ export interface InitCommandOptions {
   skipAuth?: boolean;
   skipInstall?: boolean;
   reauth?: boolean;
+  force?: boolean;
+  setupAgent?: boolean;
   withKit?: boolean;
   withRoute?: boolean;
   noRoute?: boolean;
@@ -59,6 +63,7 @@ export interface InitResult {
   gitignore: GitignoreResult;
   scaffold: ScaffoldResult;
   doctor?: DoctorResult;
+  agentSetup?: McpInstallResult;
 }
 
 interface PythonTemplateModule {
@@ -69,6 +74,7 @@ async function tryRunPythonTemplate(options: {
   cwd: string;
   baseUrl: string;
   dir?: string;
+  force?: boolean;
 }): Promise<ScaffoldResult | null> {
   const specifier = "../python/template.js";
 
@@ -86,24 +92,46 @@ async function tryRunPythonTemplate(options: {
     mkdirSync(outDir, { recursive: true });
     const clientAbs = path.join(outDir, "pcific_client.py");
     const clientRel = path.relative(options.cwd, clientAbs).replace(/\\/g, "/");
-    writeFileSync(
-      clientAbs,
-      mod.renderPythonClient({ generatedDate: date, defaultBaseUrl: options.baseUrl }),
-      "utf8",
-    );
+    const filesWritten: string[] = [];
+    const filesSkipped: string[] = [];
+
+    if (
+      existsSync(clientAbs) &&
+      !options.force &&
+      !hasGeneratedStamp(readFileSync(clientAbs, "utf8"))
+    ) {
+      filesSkipped.push(clientRel);
+    } else {
+      writeFileSync(
+        clientAbs,
+        mod.renderPythonClient({ generatedDate: date, defaultBaseUrl: options.baseUrl }),
+        "utf8",
+      );
+      filesWritten.push(clientRel);
+    }
 
     const guideAbs = path.join(options.cwd, "PCIFIC.md");
-    writeFileSync(
-      guideAbs,
-      buildPcificGuide({
-        mode: "copy",
-        date,
-        baseUrl: options.baseUrl,
-        clientImportPath: `./${clientRel}`,
-        targetDir,
-      }),
-      "utf8",
-    );
+
+    if (
+      existsSync(guideAbs) &&
+      !options.force &&
+      !hasGeneratedStamp(readFileSync(guideAbs, "utf8"))
+    ) {
+      filesSkipped.push("PCIFIC.md");
+    } else {
+      writeFileSync(
+        guideAbs,
+        buildPcificGuide({
+          mode: "copy",
+          date,
+          baseUrl: options.baseUrl,
+          clientImportPath: `./${clientRel}`,
+          targetDir,
+        }),
+        "utf8",
+      );
+      filesWritten.push("PCIFIC.md");
+    }
 
     return {
       mode: "copy",
@@ -111,8 +139,8 @@ async function tryRunPythonTemplate(options: {
       targetDir,
       clientFile: clientRel,
       guideFile: "PCIFIC.md",
-      filesWritten: [clientRel, "PCIFIC.md"],
-      filesSkipped: [],
+      filesWritten,
+      filesSkipped,
     };
   } catch {
     return null;
@@ -287,21 +315,28 @@ export async function runInit(options: InitCommandOptions): Promise<InitResult> 
     ui.info("Skipped key linking (--skip-auth).");
   }
 
-  // 3. Choose Copy mode (default #1) vs Package mode (#2)
+  // 3. Choose Package mode (default #1 for Node/TS/JS) vs Copy mode (#2; default for Python)
   let chosenMode: ScaffoldMode;
+
+  const defaultMode: ScaffoldMode =
+    project.language === "python"
+      ? "copy"
+      : project.existingMode === "copy"
+        ? "copy"
+        : "package";
 
   if (options.mode) {
     chosenMode = options.mode;
   } else if (options.yes || !ui.interactive) {
-    chosenMode = project.existingMode === "package" ? "package" : "copy";
-  } else {
+    chosenMode = defaultMode;
+  } else if (project.language === "python") {
     chosenMode = await ui.select<ScaffoldMode>(
       "How should PCIFIC be added to this project?",
       [
         {
           value: "copy",
-          label: "Copy mode (Recommended)",
-          hint: "Zero-dependency SDK files copied directly into your repo",
+          label: "Copy mode (Recommended for Python)",
+          hint: "Zero-dependency pcific_client.py copied directly into your repo",
         },
         {
           value: "package",
@@ -309,7 +344,24 @@ export async function runInit(options: InitCommandOptions): Promise<InitResult> 
           hint: "Install @pcific/sdk and create a thin client wrapper",
         },
       ],
-      project.existingMode === "package" ? 1 : 0,
+      0,
+    );
+  } else {
+    chosenMode = await ui.select<ScaffoldMode>(
+      "How should PCIFIC be added to this project?",
+      [
+        {
+          value: "package",
+          label: "Package mode (Recommended)",
+          hint: "Install @pcific/sdk and create a thin client wrapper",
+        },
+        {
+          value: "copy",
+          label: "Copy mode",
+          hint: "Zero-dependency SDK files copied directly into your repo",
+        },
+      ],
+      defaultMode === "copy" ? 1 : 0,
     );
   }
 
@@ -321,10 +373,18 @@ export async function runInit(options: InitCommandOptions): Promise<InitResult> 
       cwd,
       baseUrl: config.baseUrl,
       dir: options.dir,
+      force: options.force,
     });
 
     if (pyResult) {
-      ui.ok(`Scaffolded Python client (${pyResult.filesWritten.join(", ")}).`);
+      ui.ok(`Scaffolded Python client (${pyResult.filesWritten.join(", ") || "none"}).`);
+
+      if (pyResult.filesSkipped.length > 0) {
+        ui.warn(
+          `Kept existing hand-written file(s) untouched: ${pyResult.filesSkipped.join(", ")}. Pass --force to overwrite or --dir <other> to choose another folder.`,
+        );
+      }
+
       scaffold = pyResult;
     } else {
       throw new CliError("Python Copy mode template module is not installed in this build.", {
@@ -360,13 +420,50 @@ export async function runInit(options: InitCommandOptions): Promise<InitResult> 
       libDir: options.dir,
       withKit: options.withKit ?? shouldIncludeKitByDefault(project.framework),
       withRoute,
+      force: options.force,
     });
     scaffoldSpin.succeed(
       `Wrote ${scaffold.filesWritten.length} file(s) (${scaffold.mode} mode -> ${scaffold.clientFile}).`,
     );
 
     if (scaffold.filesSkipped.length > 0) {
-      ui.info(`Kept existing file(s) untouched: ${scaffold.filesSkipped.join(", ")}`);
+      ui.warn(
+        `Kept existing file(s) untouched: ${scaffold.filesSkipped.join(", ")}. Pass --force to overwrite or --dir <other> to choose another folder.`,
+      );
+    }
+  }
+
+  // 4b. Opt-in coding-agent MCP & docs setup
+  let agentSetup: McpInstallResult | undefined;
+
+  const hasAgentEnvironment =
+    project.agentFiles.length > 0 ||
+    existsSync(path.join(cwd, ".cursor")) ||
+    existsSync(path.join(cwd, ".mcp.json"));
+
+  let shouldRunAgentSetup = Boolean(options.setupAgent);
+
+  if (!shouldRunAgentSetup && !options.yes && ui.interactive && hasAgentEnvironment) {
+    shouldRunAgentSetup = await ui.confirm(
+      "Configure the test-key-only PCIFIC MCP server and agent docs for your coding agent?",
+      false,
+    );
+  }
+
+  if (shouldRunAgentSetup) {
+    agentSetup = installMcpAgentSetup({ cwd });
+    const touched: string[] = [];
+
+    for (const change of agentSetup.changes) {
+      if (change.action !== "unchanged") {
+        touched.push(`${change.path} (${change.action})`);
+      }
+    }
+
+    if (touched.length > 0) {
+      ui.ok(`Configured coding-agent MCP setup: ${touched.join(", ")}.`);
+    } else {
+      ui.info("Coding-agent MCP setup is already up to date.");
     }
   }
 
@@ -395,6 +492,7 @@ export async function runInit(options: InitCommandOptions): Promise<InitResult> 
     `Agent guide:  ${scaffold.guideFile}`,
     "",
     "Run `npx pcific doctor` anytime to re-check connectivity.",
+    "Run `npx pcific smoke` to verify each permitted tool with free stub calls.",
     "Run `npx pcific sync` to check /changelog.txt and refresh managed files.",
   ];
 
@@ -416,6 +514,16 @@ export async function runInit(options: InitCommandOptions): Promise<InitResult> 
       filesWritten: scaffold.filesWritten,
       filesSkipped: scaffold.filesSkipped,
       doctorOk: doctor ? doctor.ok : null,
+      agentSetup: agentSetup
+        ? {
+            ok: agentSetup.ok,
+            changes: agentSetup.changes.map((c) => ({
+              path: c.path,
+              action: c.action,
+              kind: c.kind,
+            })),
+          }
+        : null,
     };
 
     ui.emitJson(payload);
@@ -429,5 +537,6 @@ export async function runInit(options: InitCommandOptions): Promise<InitResult> 
     gitignore,
     scaffold,
     doctor,
+    agentSetup,
   };
 }

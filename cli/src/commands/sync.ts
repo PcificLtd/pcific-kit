@@ -5,6 +5,7 @@ import { CliError, resolveCliConfig } from "../env.js";
 import { renderPythonClient } from "../python/template.js";
 import {
   formatIsoDate,
+  hasGeneratedStamp,
   listManagedCopyFiles,
   packageUpdateCommand,
   readPcificGenerationMeta,
@@ -19,6 +20,7 @@ export interface SyncCommandOptions {
   baseUrl?: string;
   dir?: string;
   apply?: boolean;
+  force?: boolean;
   ui: CliUi;
   env?: Record<string, string | undefined>;
   fetch?: typeof globalThis.fetch;
@@ -33,6 +35,7 @@ export interface SyncResult {
   since?: string;
   changelog?: string;
   filesUpdated: string[];
+  filesSkipped?: string[];
   filesWouldUpdate?: string[];
   updateCommand?: string;
 }
@@ -232,33 +235,48 @@ export async function runSync(options: SyncCommandOptions): Promise<SyncResult> 
 
   let syncedDate: string;
   let filesUpdated: string[];
+  let filesSkipped: string[] = [];
 
   if (isPython) {
     const refreshSpin = ui.spinner(`Refreshing Python client (${pythonClientRel!})`);
     syncedDate = formatIsoDate();
     mkdirSync(path.dirname(pythonClientAbs!), { recursive: true });
-    writeFileSync(
-      pythonClientAbs!,
-      renderPythonClient({ generatedDate: syncedDate, defaultBaseUrl: config.baseUrl }),
-      "utf8",
-    );
-    filesUpdated = [pythonClientRel!];
+    filesUpdated = [];
+
+    if (
+      existsSync(pythonClientAbs!) &&
+      !options.force &&
+      !hasGeneratedStamp(readFileSync(pythonClientAbs!, "utf8"))
+    ) {
+      filesSkipped.push(pythonClientRel!);
+    } else {
+      writeFileSync(
+        pythonClientAbs!,
+        renderPythonClient({ generatedDate: syncedDate, defaultBaseUrl: config.baseUrl }),
+        "utf8",
+      );
+      filesUpdated.push(pythonClientRel!);
+    }
 
     const guidePath = path.join(cwd, "PCIFIC.md");
 
     if (existsSync(guidePath)) {
       const existing = readFileSync(guidePath, "utf8");
 
-      const updated = existing
-        .replace(/<!-- @pcific-generated \d{4}-\d{2}-\d{2} mode=copy -->/, `<!-- @pcific-generated ${syncedDate} mode=copy -->`)
-        .replace(/- Generated: `\d{4}-\d{2}-\d{2}`/, `- Generated: \`${syncedDate}\``)
-        .replace(/\?since=\d{4}-\d{2}-\d{2}/, `?since=${syncedDate}`);
+      if (!options.force && !hasGeneratedStamp(existing)) {
+        filesSkipped.push("PCIFIC.md");
+      } else {
+        const updated = existing
+          .replace(/<!-- @pcific-generated \d{4}-\d{2}-\d{2} mode=copy -->/, `<!-- @pcific-generated ${syncedDate} mode=copy -->`)
+          .replace(/- Generated: `\d{4}-\d{2}-\d{2}`/, `- Generated: \`${syncedDate}\``)
+          .replace(/\?since=\d{4}-\d{2}-\d{2}/, `?since=${syncedDate}`);
 
-      writeFileSync(guidePath, updated, "utf8");
-      filesUpdated.push("PCIFIC.md");
+        writeFileSync(guidePath, updated, "utf8");
+        filesUpdated.push("PCIFIC.md");
+      }
     }
 
-    refreshSpin.succeed(`Updated ${filesUpdated.length} managed file(s) (${filesUpdated.join(", ")}).`);
+    refreshSpin.succeed(`Updated ${filesUpdated.length} managed file(s) (${filesUpdated.join(", ") || "none"}).`);
   } else {
     const refreshSpin = ui.spinner(`Refreshing managed PCIFIC files in ${targetDir}`);
 
@@ -267,12 +285,20 @@ export async function runSync(options: SyncCommandOptions): Promise<SyncResult> 
       targetDir,
       language: project.language,
       baseUrl: config.baseUrl,
+      force: options.force,
     });
 
     syncedDate = refreshed.date;
     filesUpdated = refreshed.filesUpdated;
+    filesSkipped = refreshed.filesSkipped;
     refreshSpin.succeed(
       `Updated ${filesUpdated.length} managed file(s) in ${targetDir} (user routes untouched).`,
+    );
+  }
+
+  if (filesSkipped.length > 0) {
+    ui.warn(
+      `Skipped ${filesSkipped.length} existing file(s) without @pcific-generated stamp: ${filesSkipped.join(", ")}. Pass --force to overwrite or --dir <other> to choose another folder.`,
     );
   }
 
@@ -287,6 +313,7 @@ export async function runSync(options: SyncCommandOptions): Promise<SyncResult> 
       targetDir,
       changelog: changelogResult.text ?? null,
       filesUpdated,
+      filesSkipped,
     });
   }
 
@@ -298,5 +325,6 @@ export async function runSync(options: SyncCommandOptions): Promise<SyncResult> 
     since: meta.date,
     changelog: changelogResult.text,
     filesUpdated,
+    filesSkipped,
   };
 }

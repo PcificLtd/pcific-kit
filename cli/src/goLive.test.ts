@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -413,5 +414,200 @@ describe("pcific go-live preflight command", () => {
     expect(parsedErr.ok).toBe(false);
     expect(parsedErr.code).toBe("INVALID_BASE_URL");
     expect(parsedErr.tryThis).toBeTruthy();
+  });
+
+  it("passes codebase-key-selection in Package mode when @pcific/sdk is used without hardcoded pcific_live_", async () => {
+    const cwd = makeProjectDir({
+      envLines: ["PCIFIC_TEST_KEY=pcific_test_pkg_mode_123"],
+      gitignore: ".env\n",
+    });
+
+    writeFileSync(
+      path.join(cwd, "package.json"),
+      JSON.stringify({ name: "pkg-shop", dependencies: { "@pcific/sdk": "0.3.0" } }),
+      "utf8",
+    );
+    mkdirSync(path.join(cwd, "src", "lib"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, "src", "lib", "pcific.ts"),
+      'import { createPcificClient } from "@pcific/sdk";\nexport const getPcific = () => createPcificClient();\n',
+      "utf8",
+    );
+    writeFileSync(
+      path.join(cwd, "PCIFIC.md"),
+      "<!-- @pcific-generated 2026-12-03 mode=package -->\n- Client import: `./src/lib/pcific.ts`\n",
+      "utf8",
+    );
+
+    const stdout = createCaptureStream(false);
+
+    const code = await runGoLiveCommand(["--json"], {
+      cwd,
+      baseUrl,
+      env: {},
+      stdout: stdout.stream,
+    });
+
+    expect(code).toBe(0);
+
+    // SAFETY: runGoLiveCommand --json emits structured preflight report JSON.
+    const report = JSON.parse(stdout.read()) as {
+      checks: Array<{ id: string; status: string; detail: string }>;
+    };
+
+    const keySelection = report.checks.find((c) => c.id === "codebase-key-selection");
+    expect(keySelection?.status).toBe("pass");
+    expect(keySelection?.detail).toContain("@pcific/sdk");
+  });
+
+  it("warns if a hardcoded pcific_live_ string literal is found in Package mode", async () => {
+    const cwd = makeProjectDir({
+      envLines: ["PCIFIC_TEST_KEY=pcific_test_pkg_hardcoded_123"],
+      gitignore: ".env\n",
+    });
+
+    writeFileSync(
+      path.join(cwd, "package.json"),
+      JSON.stringify({ name: "pkg-shop", dependencies: { "@pcific/sdk": "0.3.0" } }),
+      "utf8",
+    );
+    mkdirSync(path.join(cwd, "src", "lib"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, "src", "lib", "pcific.ts"),
+      'import { createPcificClient } from "@pcific/sdk";\nexport const c = createPcificClient({ apiKey: "pcific_live_hardcoded_oops123" });\n',
+      "utf8",
+    );
+
+    const stdout = createCaptureStream(false);
+
+    const code = await runGoLiveCommand(["--json"], {
+      cwd,
+      baseUrl,
+      env: {},
+      stdout: stdout.stream,
+    });
+
+    expect(code).toBe(0);
+
+    // SAFETY: runGoLiveCommand --json emits structured preflight report JSON.
+    const report = JSON.parse(stdout.read()) as {
+      checks: Array<{ id: string; status: string; detail: string }>;
+    };
+
+    const keySelection = report.checks.find((c) => c.id === "codebase-key-selection");
+    expect(keySelection?.status).toBe("warn");
+  });
+
+  it("scans past 200 files without hitting the old 200-file cap and ignores test files", async () => {
+    const cwd = makeProjectDir({
+      envLines: ["PCIFIC_TEST_KEY=pcific_test_many_files_123"],
+      gitignore: ".env\n",
+    });
+
+    mkdirSync(path.join(cwd, "src", "aaa"), { recursive: true });
+
+    for (let i = 0; i < 230; i += 1) {
+      writeFileSync(
+        path.join(cwd, "src", "aaa", `file_${String(i).padStart(3, "0")}.ts`),
+        `export const n${i} = ${i};\n`,
+        "utf8",
+      );
+    }
+
+    // Put a decoy test file that should be ignored
+    writeFileSync(
+      path.join(cwd, "src", "aaa", "ignored.test.ts"),
+      "export const decoy = true;\n",
+      "utf8",
+    );
+
+    // Put the real PCIFIC_MODE / PCIFIC_LIVE_KEY file past file #230
+    mkdirSync(path.join(cwd, "src", "zzz"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, "src", "zzz", "client.ts"),
+      "const mode = process.env.PCIFIC_MODE;\nconst key = process.env.PCIFIC_LIVE_KEY;\nexport { mode, key };\n",
+      "utf8",
+    );
+
+    const stdout = createCaptureStream(false);
+
+    const code = await runGoLiveCommand(["--json"], {
+      cwd,
+      baseUrl,
+      env: {},
+      stdout: stdout.stream,
+    });
+
+    expect(code).toBe(0);
+
+    // SAFETY: runGoLiveCommand --json emits structured preflight report JSON.
+    const report = JSON.parse(stdout.read()) as {
+      checks: Array<{ id: string; status: string; detail: string }>;
+    };
+
+    const keySelection = report.checks.find((c) => c.id === "codebase-key-selection");
+    expect(keySelection?.status).toBe("pass");
+  });
+
+  it("includes non-ignored untracked source files in git go-live scans while skipping gitignored files", async () => {
+    const cwd = makeProjectDir({
+      envLines: ["PCIFIC_TEST_KEY=pcific_test_git_untracked_123"],
+      gitignore: ".env\nignored-dir/\n",
+    });
+
+    writeFileSync(
+      path.join(cwd, "package.json"),
+      JSON.stringify({ name: "git-shop", dependencies: { "@pcific/sdk": "0.3.0" } }),
+      "utf8",
+    );
+    mkdirSync(path.join(cwd, "src", "lib"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, "src", "lib", "pcific.ts"),
+      'import { createPcificClient } from "@pcific/sdk";\nexport const getPcific = () => createPcificClient();\n',
+      "utf8",
+    );
+
+    execFileSync("git", ["init"], { cwd, stdio: "ignore" });
+    execFileSync("git", ["add", "package.json", ".gitignore", "src/lib/pcific.ts"], {
+      cwd,
+      stdio: "ignore",
+    });
+
+    // Ignored file with live key should NOT trigger warning on its own
+    mkdirSync(path.join(cwd, "ignored-dir"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, "ignored-dir", "scratch.ts"),
+      'export const ignoredKey = "pcific_live_ignored_secret999";\n',
+      "utf8",
+    );
+
+    // Untracked non-ignored route with hardcoded live key MUST be scanned and trigger warning
+    mkdirSync(path.join(cwd, "src", "routes"), { recursive: true });
+    writeFileSync(
+      path.join(cwd, "src", "routes", "checkout.ts"),
+      'export const leak = "pcific_live_untracked_secret999";\n',
+      "utf8",
+    );
+
+    const stdout = createCaptureStream(false);
+
+    const code = await runGoLiveCommand(["--json"], {
+      cwd,
+      baseUrl,
+      env: {},
+      stdout: stdout.stream,
+    });
+
+    expect(code).toBe(0);
+
+    // SAFETY: runGoLiveCommand --json emits structured preflight report JSON.
+    const report = JSON.parse(stdout.read()) as {
+      checks: Array<{ id: string; status: string; detail: string }>;
+    };
+
+    const keySelection = report.checks.find((c) => c.id === "codebase-key-selection");
+    expect(keySelection?.status).toBe("warn");
+    expect(keySelection?.detail).toContain("src/routes/checkout.ts");
+    expect(keySelection?.detail).not.toContain("ignored-dir/scratch.ts");
   });
 });

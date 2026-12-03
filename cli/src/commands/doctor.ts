@@ -4,6 +4,7 @@ import { detectProject } from "../detect.js";
 import { CliError, resolveCliConfig, type ResolvedCliConfig } from "../env.js";
 import { readPcificGenerationMeta } from "../templates.js";
 import type { CliJsonObject, CliJsonValue, CliUi } from "../ui.js";
+import { runSmokeSuite } from "./smoke.js";
 
 export type CheckStatus = "pass" | "warn" | "fail";
 
@@ -18,6 +19,7 @@ export interface DoctorCheck {
 export interface DoctorCommandOptions {
   cwd: string;
   baseUrl?: string;
+  smoke?: boolean;
   ui: CliUi;
   env?: Record<string, string | undefined>;
   fetch?: typeof globalThis.fetch;
@@ -454,6 +456,36 @@ export async function runDoctor(options: DoctorCommandOptions): Promise<DoctorRe
         detail: catalogueRes.errorText ?? "Could not fetch catalogue status.",
         tryThis: catalogueRes.tryThis ?? "Check your PCIFIC connection and retry npx pcific doctor.",
       });
+    }
+
+    if (options.smoke && keyRes.ok) {
+      const smokeSuite = await runSmokeSuite({
+        cwd,
+        baseUrl: config.baseUrl,
+        marketplaceId: config.marketplaceId,
+        env: options.env,
+        fetch: fetchImpl,
+      });
+
+      if (smokeSuite.error) {
+        checks.push({
+          id: "smoke",
+          label: "Smoke check",
+          status: "fail",
+          detail: smokeSuite.error.error,
+          tryThis: smokeSuite.error.tryThis,
+        });
+      } else {
+        for (const entry of smokeSuite.results) {
+          checks.push({
+            id: `smoke-${entry.tool}`,
+            label: `Smoke (${entry.tool})`,
+            status: entry.status === "fail" ? "fail" : "pass",
+            detail: entry.detail,
+            tryThis: entry.tryThis,
+          });
+        }
+      }
     }
   }
 

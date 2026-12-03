@@ -163,3 +163,52 @@ if (existsSync(openapiPath)) {
 if (existsSync(skillPath)) {
   cpSync(skillPath, path.join(cliRoot, "dist", "SKILL.md"));
 }
+
+const uiSourceDir = path.join(kitRoot, "ui");
+
+const targetUiDir = path.join(targetRoot, "ui");
+
+const UI_EXCLUDED_DIRS = new Set(["node_modules", "dist", "tests"]);
+
+const UI_EXCLUDED_FILES = new Set([
+  "README.md",
+  "package.json",
+  "package-lock.json",
+  "tsconfig.json",
+  "vitest.config.ts",
+  "svelte.config.js",
+]);
+
+function copyUiTree(srcDir, destDir) {
+  mkdirSync(destDir, { recursive: true });
+
+  for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+    if (UI_EXCLUDED_DIRS.has(entry.name)) continue;
+    const srcPath = path.join(srcDir, entry.name);
+    const destPath = path.join(destDir, entry.name);
+
+    if (entry.isDirectory()) {
+      copyUiTree(srcPath, destPath);
+      continue;
+    }
+
+    if (
+      UI_EXCLUDED_FILES.has(entry.name) ||
+      /\.(test|spec)\.(ts|tsx|js|jsx)$/.test(entry.name)
+    ) {
+      continue;
+    }
+
+    cpSync(srcPath, destPath);
+  }
+}
+
+if (existsSync(uiSourceDir)) {
+  for (const sub of ["shared", "svelte", "react"]) {
+    const subSrc = path.join(uiSourceDir, sub);
+
+    if (existsSync(subSrc)) {
+      copyUiTree(subSrc, path.join(targetUiDir, sub));
+    }
+  }
+}

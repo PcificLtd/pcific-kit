@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import type { CliJsonObject, CliJsonValue } from "./ui.js";
 
@@ -188,19 +188,51 @@ function detectFramework(
   return "node";
 }
 
+function fileHasGeneratedStamp(filePath: string): boolean {
+  if (!existsSync(filePath)) return false;
+
+  try {
+    const content = readFileSync(filePath, "utf8");
+
+    return content.includes("@pcific-generated");
+  } catch {
+    return false;
+  }
+}
+
+function directoryHasGeneratedStamp(absDir: string): boolean {
+  let entries: string[];
+
+  try {
+    entries = readdirSync(absDir);
+  } catch {
+    return false;
+  }
+
+  for (const entry of entries) {
+    const absFile = path.join(absDir, entry);
+
+    try {
+      if (!statSync(absFile).isFile()) continue;
+    } catch {
+      continue;
+    }
+
+    if (fileHasGeneratedStamp(absFile)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function findExistingCopyDir(cwd: string): string | undefined {
   for (const relDir of COPY_DIR_CANDIDATES) {
     const absDir = path.join(cwd, relDir);
 
     if (!isDirectory(absDir)) continue;
 
-    if (
-      existsSync(path.join(absDir, "client.ts")) ||
-      existsSync(path.join(absDir, "client.js")) ||
-      existsSync(path.join(absDir, "index.ts")) ||
-      existsSync(path.join(absDir, "index.js")) ||
-      existsSync(path.join(absDir, "client.py"))
-    ) {
+    if (directoryHasGeneratedStamp(absDir)) {
       return relDir;
     }
   }
@@ -223,7 +255,7 @@ function detectExistingMode(
     return { mode: "copy", copyDir };
   }
 
-  if (existsSync(path.join(cwd, "pcific_client.py"))) {
+  if (fileHasGeneratedStamp(path.join(cwd, "pcific_client.py"))) {
     return { mode: "copy", copyDir: "." };
   }
 

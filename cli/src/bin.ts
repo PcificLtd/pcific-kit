@@ -10,9 +10,12 @@ import {
   runStatsCommand,
   runUsageCommand,
 } from "./api/shortcuts.js";
+import { runAddCommand, type AddTargetKind } from "./commands/add.js";
 import { runLogin, runLogout, runWhoami } from "./commands/auth.js";
 import { runDoctor } from "./commands/doctor.js";
 import { runInit } from "./commands/init.js";
+import { runMockCommand } from "./commands/mock.js";
+import { runSmokeCommand } from "./commands/smoke.js";
 import { runSync } from "./commands/sync.js";
 import { CliError } from "./env.js";
 import { runGoLiveCommand } from "./goLive.js";
@@ -26,11 +29,14 @@ export const CLI_VERSION = "0.2.0";
 
 const ALL_COMMANDS = [
   "init",
+  "add",
   "login",
   "logout",
   "whoami",
   "sync",
   "doctor",
+  "smoke",
+  "mock",
   "search",
   "api",
   "schema",
@@ -43,7 +49,17 @@ const ALL_COMMANDS = [
   "go-live",
 ] as const;
 
-const TOP_LEVEL_HELP_COMMANDS = new Set(["", "help", "init", "login", "logout", "whoami", "sync", "doctor"]);
+const TOP_LEVEL_HELP_COMMANDS = new Set([
+  "",
+  "help",
+  "init",
+  "add",
+  "login",
+  "logout",
+  "whoami",
+  "sync",
+  "doctor",
+]);
 
 export interface ParsedCliArgs {
   command: string;
@@ -57,11 +73,15 @@ export interface ParsedCliArgs {
     skipAuth: boolean;
     skipInstall: boolean;
     reauth: boolean;
+    force: boolean;
+    setupAgent: boolean;
+    smoke: boolean;
     withKit?: boolean;
     withRoute?: boolean;
     noRoute: boolean;
     apply: boolean;
     mode?: ScaffoldMode;
+    framework?: AddTargetKind;
     baseUrl?: string;
     dir?: string;
     shop?: string;
@@ -129,6 +149,24 @@ const COMMAND_HELP_TEXT = new Map<string, string>([
     ].join("\n"),
   ],
   [
+    "add",
+    [
+      "pcific add - Copy PCIFIC UI components (Svelte 5 / Astro), typed React wrappers, or email templates",
+      "",
+      "Usage:",
+      "  pcific add <safeguard|orbit|ask|pixel-trace|trust|chat|emails|all>... [options]",
+      "",
+      "Options:",
+      "  --dir <path>                 Target folder (default: src/components/pcific or components/pcific)",
+      "  --framework <svelte|react|plain>  Override detected UI target",
+      "  --force                      Overwrite existing files that lack @pcific-generated",
+      "  --skip-install               Skip installing missing peer dependencies",
+      "  --plain                      Plain single-line output",
+      "  --json                       Machine-readable JSON output",
+      "  --help, -h                   Show this help text",
+    ].join("\n"),
+  ],
+  [
     "sync",
     [
       "pcific sync - Check /changelog.txt and refresh managed PCIFIC files",
@@ -138,6 +176,7 @@ const COMMAND_HELP_TEXT = new Map<string, string>([
       "",
       "Options:",
       "  --apply, --yes      Apply updates to managed Copy-mode files (previews by default)",
+      "  --force             Overwrite existing files that lack @pcific-generated",
       "  --dir <path>        Override target folder for managed client files",
       "  --base-url <url>    Override API base URL (default: https://business.pcific.ai)",
       "  --plain             Plain single-line output with no ANSI colors or spinners",
@@ -154,6 +193,7 @@ const COMMAND_HELP_TEXT = new Map<string, string>([
       "  pcific doctor [options]",
       "",
       "Options:",
+      "  --smoke             Also run free X-PCIFIC-Test-AI: stub smoke checks across permitted tools",
       "  --base-url <url>    Override API base URL (default: https://business.pcific.ai)",
       "  --plain             Plain single-line output with no ANSI colors or spinners",
       "  --json              Machine-readable JSON output",
@@ -169,12 +209,15 @@ const HELP_TEXT = [
   "  pcific <command> [options]",
   "",
   "Setup & authentication:",
-  "  init       Link a test key into .env, scaffold your client (copy or package), and verify setup",
+  "  init       Link a test key into .env, scaffold your client (package or copy), and verify setup",
+  "  add        Add PCIFIC UI components (Svelte 5 / Astro), typed React wrappers, or email templates",
   "  login      Sign in through your browser and link a test key into .env (no file scaffolding)",
   "  logout     Remove local PCIFIC_TEST_KEY and PCIFIC_MARKETPLACE_ID from .env",
   "  whoami     Show the connected business, shop, key prefix, scopes, and daily test cap",
   "  sync       Check /changelog.txt and refresh managed PCIFIC files",
   "  doctor     Check .env, .gitignore, API key, usage, and catalogue readiness",
+  "  smoke      Run one free X-PCIFIC-Test-AI: stub smoke check per permitted tool",
+  "  mock       Run an offline OpenAPI-backed local mock server for development and CI",
   "  go-live    Run production preflight checks and open /dashboard/keys for live key handoff",
   "",
   "Universal OpenAPI CLI (Cloudflare cf style, all 142 operations):",
@@ -187,19 +230,22 @@ const HELP_TEXT = [
   "  stats      Show credit analytics, per-tool totals, outcomes, and recent failures",
   "  logs       List recent requests or inspect one request by ID",
   "  docs       Read /llms.txt, /docs/<slug>.txt, quick cheat sheets, or /changelog.txt",
-  "  mcp        Start the local test-key-only stdio MCP server for coding agents",
-  "  webhooks   Listen for, trigger, and verify signed local webhooks, or list endpoints",
+  "  mcp        Start the local test-key-only stdio MCP server (or run `pcific mcp install`)",
+  "  webhooks   Listen for live/local test webhooks, trigger signed events, or list endpoints",
   "",
   "Common options:",
-  "  --mode <copy|package>   Scaffold mode for init (default: copy)",
+  "  --mode <package|copy>   Scaffold mode for init (default: package for Node/TS/JS, copy for Python)",
   "  --yes, -y               Accept defaults without interactive prompts",
+  "  --force                 Overwrite existing files that lack @pcific-generated",
+  "  --setup-agent           Configure Cursor / Claude Code MCP config and agent docs during init",
+  "  --smoke                 Run free stub smoke checks during doctor",
   "  --skip-auth             Skip test key linking during init",
-  "  --skip-install          Skip package manager install in package mode",
+  "  --skip-install          Skip package manager install in package mode or add",
   "  --reauth                Link a new test key even if one already works",
   "  --with-kit              Include PCIFIC Kit helpers (default: on)",
   "  --with-route            Generate starter embed-session route",
   "  --no-route              Skip generating starter embed-session route",
-  "  --dir <path>            Override target folder for generated client files",
+  "  --dir <path>            Override target folder for generated files",
   "  --shop <name>           Request a specific shop name during key linking",
   "  --base-url <url>        Override API base URL (default: https://business.pcific.ai)",
   "  --plain                 Plain single-line output with no ANSI colors or spinners",
@@ -256,6 +302,9 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
     skipAuth: false,
     skipInstall: false,
     reauth: false,
+    force: false,
+    setupAgent: false,
+    smoke: false,
     noRoute: false,
     apply: false,
   };
@@ -287,6 +336,15 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
     } else if (token === "--reauth") {
       flags.reauth = true;
       seenFlags.push("--reauth");
+    } else if (token === "--force") {
+      flags.force = true;
+      seenFlags.push("--force");
+    } else if (token === "--setup-agent") {
+      flags.setupAgent = true;
+      seenFlags.push("--setup-agent");
+    } else if (token === "--smoke") {
+      flags.smoke = true;
+      seenFlags.push("--smoke");
     } else if (token === "--with-kit") {
       flags.withKit = true;
       seenFlags.push("--with-kit");
@@ -302,6 +360,19 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
     } else if (token === "--apply") {
       flags.apply = true;
       seenFlags.push("--apply");
+    } else if (token === "--framework" || token.startsWith("--framework=")) {
+      const parsed = readFlagValue(argv, index, "--framework");
+      index = parsed.nextIndex;
+      seenFlags.push("--framework");
+
+      if (parsed.value !== "svelte" && parsed.value !== "react" && parsed.value !== "plain") {
+        throw new CliError(`Invalid --framework "${parsed.value}". Expected "svelte", "react", or "plain".`, {
+          code: "INVALID_FRAMEWORK",
+          tryThis: 'Pass "--framework svelte", "--framework react", or "--framework plain".',
+        });
+      }
+
+      flags.framework = parsed.value;
     } else if (token === "--mode" || token.startsWith("--mode=")) {
       const parsed = readFlagValue(argv, index, "--mode");
       index = parsed.nextIndex;
@@ -360,6 +431,8 @@ const ALLOWED_COMMAND_FLAGS = new Map<string, ReadonlySet<string>>([
       "--json",
       "--yes",
       "--mode",
+      "--force",
+      "--setup-agent",
       "--skip-auth",
       "--skip-install",
       "--reauth",
@@ -372,11 +445,23 @@ const ALLOWED_COMMAND_FLAGS = new Map<string, ReadonlySet<string>>([
       "--base-url",
     ]),
   ],
+  [
+    "add",
+    new Set([
+      "--help",
+      "--plain",
+      "--json",
+      "--dir",
+      "--force",
+      "--skip-install",
+      "--framework",
+    ]),
+  ],
   ["login", new Set(["--help", "--plain", "--json", "--reauth", "--shop", "--base-url"])],
   ["logout", new Set(["--help", "--plain", "--json", "--base-url"])],
   ["whoami", new Set(["--help", "--plain", "--json", "--base-url"])],
-  ["sync", new Set(["--help", "--plain", "--json", "--yes", "--apply", "--dir", "--base-url"])],
-  ["doctor", new Set(["--help", "--plain", "--json", "--base-url"])],
+  ["sync", new Set(["--help", "--plain", "--json", "--yes", "--apply", "--force", "--dir", "--base-url"])],
+  ["doctor", new Set(["--help", "--plain", "--json", "--smoke", "--base-url"])],
 ]);
 
 function assertKnownFlagsForCommand(parsed: ParsedCliArgs): void {
@@ -466,6 +551,8 @@ export async function runCli(argv: readonly string[], deps: RunCliDeps = {}): Pr
         skipAuth: parsed.flags.skipAuth,
         skipInstall: parsed.flags.skipInstall,
         reauth: parsed.flags.reauth,
+        force: parsed.flags.force,
+        setupAgent: parsed.flags.setupAgent,
         withKit: parsed.flags.withKit,
         withRoute: parsed.flags.withRoute,
         noRoute: parsed.flags.noRoute,
@@ -477,6 +564,21 @@ export async function runCli(argv: readonly string[], deps: RunCliDeps = {}): Pr
         env: deps.env,
         fetch: deps.fetch,
         openBrowser: deps.openBrowser,
+        runPackageManager: deps.runPackageManager,
+      });
+
+      return result.exitCode;
+    }
+
+    if (parsed.command === "add") {
+      const result = await runAddCommand({
+        cwd,
+        tools: parsed.positionals,
+        dir: parsed.flags.dir,
+        force: parsed.flags.force,
+        skipInstall: parsed.flags.skipInstall,
+        frameworkOverride: parsed.flags.framework,
+        ui,
         runPackageManager: deps.runPackageManager,
       });
 
@@ -531,6 +633,7 @@ export async function runCli(argv: readonly string[], deps: RunCliDeps = {}): Pr
         baseUrl: parsed.flags.baseUrl,
         dir: parsed.flags.dir,
         apply: parsed.flags.apply || parsed.flags.yes,
+        force: parsed.flags.force,
         ui,
         env: deps.env,
         fetch: deps.fetch,
@@ -544,6 +647,7 @@ export async function runCli(argv: readonly string[], deps: RunCliDeps = {}): Pr
       const result = await runDoctor({
         cwd,
         baseUrl: parsed.flags.baseUrl,
+        smoke: parsed.flags.smoke,
         ui,
         env: deps.env,
         fetch: deps.fetch,
@@ -564,6 +668,30 @@ export async function runCli(argv: readonly string[], deps: RunCliDeps = {}): Pr
     const writeStderrLine = (line: string): void => {
       stderr.write(`${redactSecrets(line)}\n`);
     };
+
+    if (parsed.command === "smoke") {
+      return await runSmokeCommand(subArgs, {
+        cwd,
+        baseUrl: parsed.flags.baseUrl,
+        plain: explicitPlain,
+        json: explicitJson,
+        env: deps.env,
+        fetch: deps.fetch,
+        stdout,
+        stderr,
+      });
+    }
+
+    if (parsed.command === "mock") {
+      return await runMockCommand(subArgs, {
+        cwd,
+        plain: explicitPlain,
+        json: explicitJson,
+        stdout,
+        stderr,
+        stdin: deps.uiOptions?.stdin,
+      });
+    }
 
     if (parsed.command === "search") {
       return await runSearchCommand(subArgs, {

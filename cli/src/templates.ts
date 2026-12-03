@@ -17,6 +17,7 @@ export interface ScaffoldOptions {
   withRoute?: boolean;
   date?: string;
   overwriteRoute?: boolean;
+  force?: boolean;
 }
 
 export interface ScaffoldResult {
@@ -41,6 +42,41 @@ export interface PcificGenerationMeta {
 }
 
 const STAMP_PATTERN = /@pcific-generated\s+(\d{4}-\d{2}-\d{2})\s+mode=(copy|package)/;
+
+/**
+ * Returns true when file content carries a `@pcific-generated` stamp header,
+ * indicating the CLI originally generated the file and may safely refresh it.
+ */
+export function hasGeneratedStamp(content: string): boolean {
+  return content.includes("@pcific-generated");
+}
+
+function writeManagedFile(options: {
+  cwd: string;
+  outPath: string;
+  content: string;
+  force: boolean;
+  written: string[];
+  skipped: string[];
+}): boolean {
+  const relPath = path.relative(options.cwd, options.outPath).replace(/\\/g, "/");
+
+  if (existsSync(options.outPath) && !options.force) {
+    const existing = readFileSync(options.outPath, "utf8");
+
+    if (!hasGeneratedStamp(existing)) {
+      options.skipped.push(relPath);
+
+      return false;
+    }
+  }
+
+  mkdirSync(path.dirname(options.outPath), { recursive: true });
+  writeFileSync(options.outPath, options.content, "utf8");
+  options.written.push(relPath);
+
+  return true;
+}
 
 /**
  * Resolves `target` relative to `cwd` and rejects absolute paths or any path
@@ -815,6 +851,7 @@ export function scaffoldProject(options: ScaffoldOptions): ScaffoldResult {
   const withRoute = options.withRoute ?? shouldGenerateRouteByDefault(options.project.framework);
   const filesWritten: string[] = [];
   const filesSkipped: string[] = [];
+  const force = Boolean(options.force);
 
   let targetDir: string;
   let clientFile: string;
@@ -849,14 +886,26 @@ export function scaffoldProject(options: ScaffoldOptions): ScaffoldResult {
       }
 
       const outPath = path.join(destDir, entry);
-      writeFileSync(outPath, content, "utf8");
-      filesWritten.push(path.relative(options.cwd, outPath).replace(/\\/g, "/"));
+      writeManagedFile({
+        cwd: options.cwd,
+        outPath,
+        content,
+        force,
+        written: filesWritten,
+        skipped: filesSkipped,
+      });
     }
 
     if (language === "typescript") {
       const instancePath = path.join(destDir, "client-instance.ts");
-      writeFileSync(instancePath, createCopyClientInstanceTs(date), "utf8");
-      filesWritten.push(path.relative(options.cwd, instancePath).replace(/\\/g, "/"));
+      writeManagedFile({
+        cwd: options.cwd,
+        outPath: instancePath,
+        content: createCopyClientInstanceTs(date),
+        force,
+        written: filesWritten,
+        skipped: filesSkipped,
+      });
       clientFile = path.relative(options.cwd, path.join(destDir, "index.ts")).replace(/\\/g, "/");
       kitFile = withKit
         ? path.relative(options.cwd, path.join(destDir, "kit.ts")).replace(/\\/g, "/")
@@ -864,10 +913,22 @@ export function scaffoldProject(options: ScaffoldOptions): ScaffoldResult {
     } else {
       const instanceJsPath = path.join(destDir, "client-instance.js");
       const instanceDtsPath = path.join(destDir, "client-instance.d.ts");
-      writeFileSync(instanceJsPath, createCopyClientInstanceJs(date), "utf8");
-      writeFileSync(instanceDtsPath, createCopyClientInstanceDts(date), "utf8");
-      filesWritten.push(path.relative(options.cwd, instanceJsPath).replace(/\\/g, "/"));
-      filesWritten.push(path.relative(options.cwd, instanceDtsPath).replace(/\\/g, "/"));
+      writeManagedFile({
+        cwd: options.cwd,
+        outPath: instanceJsPath,
+        content: createCopyClientInstanceJs(date),
+        force,
+        written: filesWritten,
+        skipped: filesSkipped,
+      });
+      writeManagedFile({
+        cwd: options.cwd,
+        outPath: instanceDtsPath,
+        content: createCopyClientInstanceDts(date),
+        force,
+        written: filesWritten,
+        skipped: filesSkipped,
+      });
       clientFile = path.relative(options.cwd, path.join(destDir, "index.js")).replace(/\\/g, "/");
       kitFile = withKit
         ? path.relative(options.cwd, path.join(destDir, "kit.js")).replace(/\\/g, "/")
@@ -885,9 +946,15 @@ export function scaffoldProject(options: ScaffoldOptions): ScaffoldResult {
         ? createPackageClientTs(date, withKit)
         : createPackageClientJs(date, withKit);
 
-    writeFileSync(outPath, content, "utf8");
+    writeManagedFile({
+      cwd: options.cwd,
+      outPath,
+      content,
+      force,
+      written: filesWritten,
+      skipped: filesSkipped,
+    });
     clientFile = path.relative(options.cwd, outPath).replace(/\\/g, "/");
-    filesWritten.push(clientFile);
     kitFile = withKit ? "@pcific/sdk/kit" : undefined;
   }
 
@@ -905,7 +972,7 @@ export function scaffoldProject(options: ScaffoldOptions): ScaffoldResult {
     const absRoute = resolveInsideWorkspace(options.cwd, relRoute);
     routeFile = relRoute.replace(/\\/g, "/");
 
-    if (existsSync(absRoute) && !options.overwriteRoute) {
+    if (existsSync(absRoute) && !options.overwriteRoute && !force) {
       filesSkipped.push(routeFile);
     } else {
       mkdirSync(path.dirname(absRoute), { recursive: true });
@@ -932,8 +999,14 @@ export function scaffoldProject(options: ScaffoldOptions): ScaffoldResult {
     targetDir,
   });
 
-  writeFileSync(guidePath, guideContent, "utf8");
-  filesWritten.push("PCIFIC.md");
+  writeManagedFile({
+    cwd: options.cwd,
+    outPath: guidePath,
+    content: guideContent,
+    force,
+    written: filesWritten,
+    skipped: filesSkipped,
+  });
 
   return {
     mode: options.mode,
@@ -951,6 +1024,7 @@ export function scaffoldProject(options: ScaffoldOptions): ScaffoldResult {
 export interface RefreshManagedCopyResult {
   date: string;
   filesUpdated: string[];
+  filesSkipped: string[];
 }
 
 export interface PackageManagerCommandSpec {
@@ -1025,10 +1099,12 @@ export function refreshManagedCopyFiles(options: {
   baseUrl?: string;
   date?: string;
   withKit?: boolean;
+  force?: boolean;
 }): RefreshManagedCopyResult {
   const date = options.date ?? formatIsoDate();
   const absTarget = resolveInsideWorkspace(options.cwd, options.targetDir);
   mkdirSync(absTarget, { recursive: true });
+  const force = Boolean(options.force);
 
   const includeKit =
     options.withKit ??
@@ -1037,6 +1113,7 @@ export function refreshManagedCopyFiles(options: {
   const sourceDir = resolveTemplateSourceDir(options.language);
   const stamp = makeStampHeader(date, "copy");
   const filesUpdated: string[] = [];
+  const filesSkipped: string[] = [];
 
   for (const entry of readdirSync(sourceDir)) {
     if (!includeKit && isKitTemplateEntry(entry)) {
@@ -1066,39 +1143,67 @@ export function refreshManagedCopyFiles(options: {
     }
 
     const outPath = path.join(absTarget, entry);
-    writeFileSync(outPath, content, "utf8");
-    filesUpdated.push(path.relative(options.cwd, outPath).replace(/\\/g, "/"));
+    writeManagedFile({
+      cwd: options.cwd,
+      outPath,
+      content,
+      force,
+      written: filesUpdated,
+      skipped: filesSkipped,
+    });
   }
 
   if (options.language === "typescript") {
     const instancePath = path.join(absTarget, "client-instance.ts");
-    writeFileSync(instancePath, createCopyClientInstanceTs(date), "utf8");
-    filesUpdated.push(path.relative(options.cwd, instancePath).replace(/\\/g, "/"));
+    writeManagedFile({
+      cwd: options.cwd,
+      outPath: instancePath,
+      content: createCopyClientInstanceTs(date),
+      force,
+      written: filesUpdated,
+      skipped: filesSkipped,
+    });
   } else {
     const instanceJsPath = path.join(absTarget, "client-instance.js");
     const instanceDtsPath = path.join(absTarget, "client-instance.d.ts");
-    writeFileSync(instanceJsPath, createCopyClientInstanceJs(date), "utf8");
-    writeFileSync(instanceDtsPath, createCopyClientInstanceDts(date), "utf8");
-    filesUpdated.push(path.relative(options.cwd, instanceJsPath).replace(/\\/g, "/"));
-    filesUpdated.push(path.relative(options.cwd, instanceDtsPath).replace(/\\/g, "/"));
+    writeManagedFile({
+      cwd: options.cwd,
+      outPath: instanceJsPath,
+      content: createCopyClientInstanceJs(date),
+      force,
+      written: filesUpdated,
+      skipped: filesSkipped,
+    });
+    writeManagedFile({
+      cwd: options.cwd,
+      outPath: instanceDtsPath,
+      content: createCopyClientInstanceDts(date),
+      force,
+      written: filesUpdated,
+      skipped: filesSkipped,
+    });
   }
 
-  // Update PCIFIC.md generated date stamp if present.
+  // Update PCIFIC.md generated date stamp if present and stamped (or --force).
   const guidePath = path.join(options.cwd, "PCIFIC.md");
 
   if (existsSync(guidePath)) {
     const existing = readFileSync(guidePath, "utf8");
 
-    const updated = existing
-      .replace(/<!-- @pcific-generated \d{4}-\d{2}-\d{2} mode=copy -->/, `<!-- @pcific-generated ${date} mode=copy -->`)
-      .replace(/- Generated: `\d{4}-\d{2}-\d{2}`/, `- Generated: \`${date}\``)
-      .replace(/\?since=\d{4}-\d{2}-\d{2}/, `?since=${date}`);
+    if (!force && !hasGeneratedStamp(existing)) {
+      filesSkipped.push("PCIFIC.md");
+    } else {
+      const updated = existing
+        .replace(/<!-- @pcific-generated \d{4}-\d{2}-\d{2} mode=copy -->/, `<!-- @pcific-generated ${date} mode=copy -->`)
+        .replace(/- Generated: `\d{4}-\d{2}-\d{2}`/, `- Generated: \`${date}\``)
+        .replace(/\?since=\d{4}-\d{2}-\d{2}/, `?since=${date}`);
 
-    writeFileSync(guidePath, updated, "utf8");
-    filesUpdated.push("PCIFIC.md");
+      writeFileSync(guidePath, updated, "utf8");
+      filesUpdated.push("PCIFIC.md");
+    }
   }
 
-  return { date, filesUpdated };
+  return { date, filesUpdated, filesSkipped };
 }
 
 /**

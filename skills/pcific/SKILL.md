@@ -18,18 +18,22 @@ Use the `pcific` CLI (`npx pcific ...`) to work with PCIFIC Business from any co
 
 ## Fast Workflow
 
-### 1. Initialize and verify setup
+### 1. Initialize, add UI components, and verify setup
 
 ```bash
 npx pcific init
+npx pcific add safeguard orbit
 npx pcific login
 npx pcific whoami
-npx pcific doctor
+npx pcific doctor --smoke
+npx pcific smoke
 ```
 
-- `init` links a test key into `.env` without printing it, scaffolds client code, and verifies the connection.
+- `init` links a test key into `.env` without printing it, scaffolds client code (defaulting to **package mode** for Node/TypeScript/JavaScript and **copy mode** for Python), never overwrites hand-written files lacking `@pcific-generated` unless `--force` is passed, and supports `--setup-agent` to configure Cursor / Claude Code MCP automatically.
+- `add <safeguard|orbit|ask|pixel-trace|trust|chat|emails|all>` copies only the selected Svelte 5 / Astro components, required primitives, and a ready-to-render `PcificFrame` host + tool wrapper (installing `qrcode` only when `pixel-trace` or `orbit` is added), generates typed React wrappers around `<pcific-*>` for Next.js / React / Remix repos, or copies transactional email templates (`emails`).
 - `login` links a test key into `.env` through the browser without scaffolding files (use `--reauth` to rotate or switch shops); `whoami` inspects the active account and key from `/api/v1/me`; `logout` clears local test keys from `.env`.
-- `doctor` checks `.env`, `.gitignore`, test key validity, usage allowance, and published listing schema readiness.
+- `doctor` checks `.env`, `.gitignore`, test key validity, usage allowance, and published listing schema readiness (`doctor --smoke` also runs the smoke suite).
+- `smoke` discovers active scopes from `GET /api/v1/key` and runs one free `X-PCIFIC-Test-AI: stub` check per permitted tool (including PixelTrace create + retract cleanup), reporting latency and `tryThis` guidance on failure. Filter with `--tools message-check,safeguard`.
 
 ### 2. Discover any of the 142 public API operations locally (zero network calls)
 
@@ -102,13 +106,24 @@ npx pcific docs safeguard --quick     # compact JSON cheat sheet
 npx pcific docs --changelog --since 2026-01-01
 ```
 
-### 7. Test webhooks locally and run the MCP server
+### 7. Test webhooks live or locally, run the offline mock server, and configure MCP
 
 ```bash
-# Trigger a signed test webhook event against your local receiver
+# Stream real test-mode webhooks over SSE (/api/v1/webhooks/stream), sign locally, and forward to your app
+# Pass --local to stay offline and use local trigger posts only
+npx pcific webhooks listen --forward http://127.0.0.1:3000/api/webhooks/pcific
+
+# Trigger a single signed test webhook event against your local receiver
 npx pcific webhooks trigger safeguard.review_finished --forward http://127.0.0.1:3000/api/webhooks/pcific
 
-# Start the local PCIFIC MCP server for agent tool access
+# Run a zero-dependency offline mock server for CI & local tests (honors [PCIFIC_TEST_*] markers + SSE)
+npx pcific mock --port 4321
+
+# Merge test-key-only PCIFIC MCP config into .cursor/mcp.json / .mcp.json and agent docs
+npx pcific mcp install --dry-run
+npx pcific mcp install
+
+# Start the local PCIFIC MCP server for agent tool access (supports stub: true on all test tools)
 npx pcific mcp
 ```
 
