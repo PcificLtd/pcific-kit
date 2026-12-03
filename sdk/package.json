@@ -1,6 +1,6 @@
 {
   "name": "@pcific/sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Official zero-dependency TypeScript SDK for the PCIFIC API",
   "license": "MIT",
   "type": "module",
@@ -15,13 +15,18 @@
       "types": "./dist/verify.d.ts",
       "import": "./dist/verify.js"
     },
+    "./kit": {
+      "types": "./dist/kit.d.ts",
+      "import": "./dist/kit.js"
+    },
     "./types": {
       "types": "./dist/generated-types.d.ts",
       "import": "./dist/generated-types.js"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=20.0.0"
@@ -33,13 +38,13 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "@types/node": "^22.20.5",
-    "typescript": "^5.8.3",
-    "vitest": "^5.0.5"
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.build.json --noEmit"
+    "typecheck": "tsc -p tsconfig.build.json --noEmit",
+    "test": "vitest run"
   }
 }
