@@ -10,6 +10,9 @@ on:
 jobs:
   sdk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: sdk
@@ -30,8 +33,6 @@ jobs:
       - name: Build @pcific/sdk
         run: npm run build
 
-      - name: Publish @pcific/sdk on version tag
+      - name: Publish @pcific/sdk on version tag (npm Trusted Publishing)
         if: startsWith(github.ref, 'refs/tags/v')
-        run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public

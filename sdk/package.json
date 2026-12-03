@@ -28,7 +28,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/PcificLtd/pcific-kit.git",
+    "url": "git+https://github.com/PcificLtd/pcific-kit.git",
     "directory": "sdk"
   },
   "dependencies": {},
