@@ -1,6 +1,6 @@
 {
   "name": "@pcific/sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Official zero-dependency TypeScript SDK for the PCIFIC API",
   "license": "MIT",
   "type": "module",
@@ -18,6 +18,10 @@
     "./kit": {
       "types": "./dist/kit.d.ts",
       "import": "./dist/kit.js"
+    },
+    "./handlers": {
+      "types": "./dist/handlers.d.ts",
+      "import": "./dist/handlers.js"
     },
     "./types": {
       "types": "./dist/generated-types.d.ts",
