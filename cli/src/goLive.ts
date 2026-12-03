@@ -1,7 +1,7 @@
-import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { isJsonNumber, isJsonObject, isJsonString } from "./api/catalog.js";
+import { isJsonNumber, isJsonObject, isJsonString, type ApiJsonValue } from "./api/catalog.js";
 import {
   BaseUrlError,
   DEFAULT_BASE_URL,
@@ -181,7 +181,192 @@ interface LocalCodeScanResult {
   liveKeyFiles: string[];
   usesPcificMode: boolean;
   usesPcificLiveKey: boolean;
+  usesPackageSdkAutoAuth: boolean;
+  hardcodedLiveKeyFiles: string[];
   filesScanned: number;
+}
+
+const TEST_FILE_PATTERN = /(^|\/)(__tests__|e2e)\/|\.(test|spec)\.[^./]+$/i;
+
+const HARDCODED_LIVE_KEY_PATTERN = /["'`]pcific_live_[A-Za-z0-9_-]{6,}["'`]/;
+
+function hasPcificSdkDependency(cwd: string): boolean {
+  const pkgPath = path.join(cwd, "package.json");
+
+  if (!existsSync(pkgPath)) {
+    return false;
+  }
+
+  try {
+    // SAFETY: JSON.parse returns JSON values matching ApiJsonValue.
+    const parsed = JSON.parse(readFileSync(pkgPath, "utf8")) as ApiJsonValue;
+
+    if (!isJsonObject(parsed)) {
+      return false;
+    }
+
+    for (const section of ["dependencies", "devDependencies", "peerDependencies"]) {
+      const deps = parsed[section];
+
+      if (isJsonObject(deps) && "@pcific/sdk" in deps) {
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
+}
+
+function readGuideClientPath(cwd: string): string | undefined {
+  const guidePath = path.join(cwd, "PCIFIC.md");
+
+  if (!existsSync(guidePath)) {
+    return undefined;
+  }
+
+  try {
+    const content = readFileSync(guidePath, "utf8");
+    const match = content.match(/^- Client import: `([^`]+)`/m);
+    const raw = match?.[1]?.trim();
+
+    if (!raw || raw.startsWith("@")) {
+      return undefined;
+    }
+
+    const cleaned = raw.replace(/^\.\//, "");
+    const abs = path.resolve(cwd, cleaned);
+    const rel = path.relative(path.resolve(cwd), abs);
+
+    if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+      return undefined;
+    }
+
+    return existsSync(abs) && statSync(abs).isFile() ? abs : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isExcludedRelativePath(relPosix: string): boolean {
+  if (TEST_FILE_PATTERN.test(relPosix)) {
+    return true;
+  }
+
+  const segments = relPosix.split("/");
+
+  for (let i = 0; i < segments.length - 1; i += 1) {
+    const seg = segments[i]!;
+
+    if (IGNORED_DIRS.has(seg) || seg.startsWith(".")) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function listGitCodeFiles(cwd: string): string[] | null {
+  try {
+    const raw = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 16 * 1024 * 1024,
+    });
+
+    const entries = raw.split("\0").filter((entry) => entry.length > 0);
+
+    if (entries.length === 0) {
+      return null;
+    }
+
+    const seen = new Set<string>();
+    const results: string[] = [];
+
+    for (const entry of entries) {
+      const posix = entry.replace(/\\/g, "/");
+
+      if (seen.has(posix) || isExcludedRelativePath(posix)) {
+        continue;
+      }
+
+      seen.add(posix);
+
+      const ext = path.extname(posix).toLowerCase();
+
+      if (!CODE_EXTENSIONS.has(ext)) {
+        continue;
+      }
+
+      const abs = path.join(cwd, entry);
+
+      if (existsSync(abs)) {
+        results.push(abs);
+      }
+    }
+
+    return results;
+  } catch {
+    return null;
+  }
+}
+
+function listFallbackCodeFiles(cwd: string, maxFiles = 5000, maxDepth = 10): string[] {
+  const results: string[] = [];
+
+  function walk(dir: string, depth: number): void {
+    if (depth > maxDepth || results.length >= maxFiles) {
+      return;
+    }
+
+    let entries;
+
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    for (const entry of entries) {
+      if (results.length >= maxFiles) {
+        return;
+      }
+
+      const abs = path.join(dir, entry.name);
+      const relPosix = path.relative(cwd, abs).replace(/\\/g, "/");
+
+      if (entry.isDirectory()) {
+        if (
+          !IGNORED_DIRS.has(entry.name) &&
+          !entry.name.startsWith(".") &&
+          entry.name !== "__tests__" &&
+          entry.name !== "e2e"
+        ) {
+          walk(abs, depth + 1);
+        }
+
+        continue;
+      }
+
+      if (!entry.isFile() || isExcludedRelativePath(relPosix)) {
+        continue;
+      }
+
+      const ext = path.extname(entry.name).toLowerCase();
+
+      if (!CODE_EXTENSIONS.has(ext)) {
+        continue;
+      }
+
+      results.push(abs);
+    }
+  }
+
+  walk(cwd, 0);
+
+  return results;
 }
 
 function scanLocalCodebase(cwd: string): LocalCodeScanResult {
@@ -226,66 +411,68 @@ function scanLocalCodebase(cwd: string): LocalCodeScanResult {
     }
   }
 
-  let usesPcificMode = false;
-  let usesPcificLiveKey = false;
-  let filesScanned = 0;
-  const maxFiles = 200;
+  const hasSdkDep = hasPcificSdkDependency(cwd);
+  const guideClientPath = readGuideClientPath(cwd);
+  const candidateFiles = listGitCodeFiles(cwd) ?? listFallbackCodeFiles(cwd);
 
-  function walk(dir: string, depth: number): void {
-    if (depth > 5 || filesScanned >= maxFiles || (usesPcificMode && usesPcificLiveKey)) {
-      return;
-    }
+  const orderedFiles: string[] = [];
+  const seen = new Set<string>();
 
-    let entries;
+  if (guideClientPath) {
+    orderedFiles.push(guideClientPath);
+    seen.add(path.resolve(guideClientPath));
+  }
 
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
+  for (const filePath of candidateFiles) {
+    const resolved = path.resolve(filePath);
 
-    for (const entry of entries) {
-      if (filesScanned >= maxFiles || (usesPcificMode && usesPcificLiveKey)) {
-        return;
-      }
-
-      if (entry.isDirectory()) {
-        if (!IGNORED_DIRS.has(entry.name) && !entry.name.startsWith(".")) {
-          walk(path.join(dir, entry.name), depth + 1);
-        }
-
-        continue;
-      }
-
-      if (!entry.isFile()) {
-        continue;
-      }
-
-      const ext = path.extname(entry.name).toLowerCase();
-
-      if (!CODE_EXTENSIONS.has(ext)) {
-        continue;
-      }
-
-      filesScanned += 1;
-
-      try {
-        const text = readFileSync(path.join(dir, entry.name), "utf8");
-
-        if (text.includes("PCIFIC_MODE")) {
-          usesPcificMode = true;
-        }
-
-        if (text.includes("PCIFIC_LIVE_KEY")) {
-          usesPcificLiveKey = true;
-        }
-      } catch {
-        // Ignore unreadable files.
-      }
+    if (!seen.has(resolved)) {
+      seen.add(resolved);
+      orderedFiles.push(filePath);
     }
   }
 
-  walk(cwd, 0);
+  let usesPcificMode = false;
+  let usesPcificLiveKey = false;
+  let importsPackageSdk = false;
+  let callsCreatePcificClient = false;
+  const hardcodedLiveKeyFiles: string[] = [];
+  let filesScanned = 0;
+
+  for (const filePath of orderedFiles) {
+    filesScanned += 1;
+
+    try {
+      const text = readFileSync(filePath, "utf8");
+
+      if (text.includes("PCIFIC_MODE")) {
+        usesPcificMode = true;
+      }
+
+      if (text.includes("PCIFIC_LIVE_KEY")) {
+        usesPcificLiveKey = true;
+      }
+
+      if (text.includes("@pcific/sdk")) {
+        importsPackageSdk = true;
+      }
+
+      if (text.includes("createPcificClient")) {
+        callsCreatePcificClient = true;
+      }
+
+      if (HARDCODED_LIVE_KEY_PATTERN.test(text)) {
+        hardcodedLiveKeyFiles.push(path.relative(cwd, filePath).replace(/\\/g, "/"));
+      }
+    } catch {
+      // Ignore unreadable files.
+    }
+  }
+
+  const usesPackageSdkAutoAuth =
+    hasSdkDep &&
+    (importsPackageSdk || callsCreatePcificClient) &&
+    hardcodedLiveKeyFiles.length === 0;
 
   return {
     gitignoreExists,
@@ -294,6 +481,8 @@ function scanLocalCodebase(cwd: string): LocalCodeScanResult {
     liveKeyFiles,
     usesPcificMode,
     usesPcificLiveKey,
+    usesPackageSdkAutoAuth,
+    hardcodedLiveKeyFiles,
     filesScanned,
   };
 }
@@ -649,7 +838,23 @@ export async function runGoLiveCommand(
     });
   }
 
-  if (scan.usesPcificMode && scan.usesPcificLiveKey) {
+  if (scan.hardcodedLiveKeyFiles.length > 0) {
+    checks.push({
+      id: "codebase-key-selection",
+      label: "Codebase key selection (PCIFIC_MODE / PCIFIC_LIVE_KEY)",
+      status: "warn",
+      detail: `Found a hardcoded pcific_live_ literal in ${scan.hardcodedLiveKeyFiles.join(", ")} (${scan.filesScanned} files checked).`,
+      tryThis:
+        "Remove hardcoded live API keys from source code and let createPcificClient() read PCIFIC_MODE, PCIFIC_TEST_KEY, and PCIFIC_LIVE_KEY from environment variables.",
+    });
+  } else if (scan.usesPackageSdkAutoAuth) {
+    checks.push({
+      id: "codebase-key-selection",
+      label: "Codebase key selection (PCIFIC_MODE / PCIFIC_LIVE_KEY)",
+      status: "pass",
+      detail: `Uses @pcific/sdk (createPcificClient), which resolves PCIFIC_MODE, PCIFIC_TEST_KEY, and PCIFIC_LIVE_KEY automatically (${scan.filesScanned} files checked).`,
+    });
+  } else if (scan.usesPcificMode && scan.usesPcificLiveKey) {
     checks.push({
       id: "codebase-key-selection",
       label: "Codebase key selection (PCIFIC_MODE / PCIFIC_LIVE_KEY)",

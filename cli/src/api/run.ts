@@ -99,7 +99,7 @@ export function isStreamTty(stream: CliWritableStream): boolean {
 export function redactSecrets(text: string): string {
   return text
     .replace(
-      /\bpcific_(test|live)_(?!safeguard\b|orbit\b|ask\b|message_check\b)[A-Za-z0-9_-]{6,}/g,
+      /\bpcific_(test|live)_(?!safeguard\b|orbit\b|ask\b|message_check\b|pixel_trace\b|dispute_pack\b)[A-Za-z0-9_-]{6,}/g,
       "pcific_$1_***",
     )
     .replace(/whsec_[A-Za-z0-9_-]+/g, "whsec_***");

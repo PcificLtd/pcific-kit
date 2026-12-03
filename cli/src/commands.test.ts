@@ -350,7 +350,7 @@ describe("CLI commands (init, sync, doctor, bin)", () => {
 
     // Customize user route and stamp managed file, then run sync WITHOUT --apply: must preview only!
     writeFileSync(routePath, "// custom user route code\n", "utf8");
-    writeFileSync(indexPath, "// sentinel-before-sync\n", "utf8");
+    writeFileSync(indexPath, "// @pcific-generated 2026-01-01 mode=copy\n// sentinel-before-sync\n", "utf8");
 
     const previewStreams = captureStreams();
 
@@ -366,7 +366,9 @@ describe("CLI commands (init, sync, doctor, bin)", () => {
     expect(previewJson.applied).toBe(false);
     expect(previewJson.filesUpdated).toEqual([]);
     expect(previewJson.filesWouldUpdate.length).toBeGreaterThan(5);
-    expect(readFileSync(indexPath, "utf8")).toBe("// sentinel-before-sync\n");
+    expect(readFileSync(indexPath, "utf8")).toBe(
+      "// @pcific-generated 2026-01-01 mode=copy\n// sentinel-before-sync\n",
+    );
 
     // Now run sync WITH --apply: managed SDK files update, custom route is untouched!
     const syncStreams = captureStreams();
@@ -545,7 +547,11 @@ describe("CLI commands (init, sync, doctor, bin)", () => {
     expect(initCode).toBe(0);
     expect(existsSync(path.join(dir, "pcific_client.py"))).toBe(true);
 
-    writeFileSync(path.join(dir, "pcific_client.py"), "# stale python client\n", "utf8");
+    writeFileSync(
+      path.join(dir, "pcific_client.py"),
+      "# @pcific-generated 2026-01-01 mode=copy\n# stale python client\n",
+      "utf8",
+    );
 
     const syncStreams = captureStreams();
 
@@ -695,5 +701,170 @@ describe("CLI commands (init, sync, doctor, bin)", () => {
     expect(
       parsed.checks.some((c: { id: string; status: string }) => c.id === "api-key" && c.status === "fail"),
     ).toBe(true);
+  });
+
+  it("defaults Node/TS repos to package mode and Python repos to copy mode", async () => {
+    const tsDir = makeTempDir();
+    writeFileSync(
+      path.join(tsDir, "package.json"),
+      JSON.stringify({ name: "default-pkg-app", dependencies: { next: "15.0.0" } }),
+    );
+    writeFileSync(path.join(tsDir, "tsconfig.json"), "{}");
+
+    const tsStreams = captureStreams();
+
+    const tsCode = await runCli(["init", "--yes", "--skip-auth", "--skip-install", "--json"], {
+      cwd: tsDir,
+      env: {},
+      uiOptions: { stdout: tsStreams.stdout, stderr: tsStreams.stderr },
+    });
+
+    expect(tsCode).toBe(0);
+    const tsJson = JSON.parse(tsStreams.out());
+    expect(tsJson.mode).toBe("package");
+    expect(existsSync(path.join(tsDir, "lib/pcific.ts"))).toBe(true);
+
+    const pyDir = makeTempDir();
+    writeFileSync(path.join(pyDir, "pyproject.toml"), '[project]\nname = "default-py-app"\n');
+
+    const pyStreams = captureStreams();
+
+    const pyCode = await runCli(["init", "--yes", "--skip-auth", "--json"], {
+      cwd: pyDir,
+      env: {},
+      uiOptions: { stdout: pyStreams.stdout, stderr: pyStreams.stderr },
+    });
+
+    expect(pyCode).toBe(0);
+    const pyJson = JSON.parse(pyStreams.out());
+    expect(pyJson.mode).toBe("copy");
+    expect(existsSync(path.join(pyDir, "pcific_client.py"))).toBe(true);
+  });
+
+  it("refuses to overwrite hand-written files without @pcific-generated during init and sync unless --force is passed", async () => {
+    const server = await startMockPcificServer();
+    activeServer = server;
+
+    const dir = makeTempDir();
+    writeFileSync(
+      path.join(dir, "package.json"),
+      JSON.stringify({ name: "non-destructive-app", dependencies: { next: "15.0.0" } }),
+    );
+    writeFileSync(path.join(dir, "tsconfig.json"), "{}");
+    mkdirSync(path.join(dir, "src", "lib", "pcific"), { recursive: true });
+
+    const handWrittenClient = "// my hand-written pcific helper\nexport const custom = 42;\n";
+    writeFileSync(path.join(dir, "src/lib/pcific/client.ts"), handWrittenClient, "utf8");
+    const handWrittenPkgClient = "// my hand-written package wrapper\nexport const wrapper = 1;\n";
+    writeFileSync(path.join(dir, "src/lib/pcific.ts"), handWrittenPkgClient, "utf8");
+
+    // Package mode init without --force must NOT overwrite src/lib/pcific.ts
+    const pkgInitStreams = captureStreams();
+
+    const pkgInitCode = await runCli(
+      ["init", "--mode", "package", "--skip-auth", "--skip-install", "--json"],
+      {
+        cwd: dir,
+        env: {},
+        uiOptions: { stdout: pkgInitStreams.stdout, stderr: pkgInitStreams.stderr },
+      },
+    );
+
+    expect(pkgInitCode).toBe(0);
+    const pkgInitJson = JSON.parse(pkgInitStreams.out());
+    expect(pkgInitJson.filesSkipped).toContain("src/lib/pcific.ts");
+    expect(readFileSync(path.join(dir, "src/lib/pcific.ts"), "utf8")).toBe(handWrittenPkgClient);
+
+    // Copy mode init without --force must NOT overwrite src/lib/pcific/client.ts
+    const copyInitStreams = captureStreams();
+
+    const copyInitCode = await runCli(
+      ["init", "--mode", "copy", "--skip-auth", "--json"],
+      {
+        cwd: dir,
+        env: {},
+        uiOptions: { stdout: copyInitStreams.stdout, stderr: copyInitStreams.stderr },
+      },
+    );
+
+    expect(copyInitCode).toBe(0);
+    const copyInitJson = JSON.parse(copyInitStreams.out());
+    expect(copyInitJson.filesSkipped).toContain("src/lib/pcific/client.ts");
+    expect(readFileSync(path.join(dir, "src/lib/pcific/client.ts"), "utf8")).toBe(handWrittenClient);
+
+    // Sync --apply without --force must NOT overwrite hand-written client.ts
+    const syncStreams = captureStreams();
+
+    const syncCode = await runCli(["sync", "--apply", "--json", "--base-url", server.baseUrl], {
+      cwd: dir,
+      env: {},
+      uiOptions: { stdout: syncStreams.stdout, stderr: syncStreams.stderr },
+    });
+
+    expect(syncCode).toBe(0);
+    const syncJson = JSON.parse(syncStreams.out());
+    expect(syncJson.filesSkipped).toContain("src/lib/pcific/client.ts");
+    expect(readFileSync(path.join(dir, "src/lib/pcific/client.ts"), "utf8")).toBe(handWrittenClient);
+
+    // Sync --apply --force DOES overwrite client.ts
+    const forceSyncStreams = captureStreams();
+
+    const forceSyncCode = await runCli(
+      ["sync", "--apply", "--force", "--json", "--base-url", server.baseUrl],
+      {
+        cwd: dir,
+        env: {},
+        uiOptions: { stdout: forceSyncStreams.stdout, stderr: forceSyncStreams.stderr },
+      },
+    );
+
+    expect(forceSyncCode).toBe(0);
+    expect(readFileSync(path.join(dir, "src/lib/pcific/client.ts"), "utf8")).toContain(
+      "@pcific-generated",
+    );
+
+    // Init --force DOES overwrite src/lib/pcific.ts
+    const forceInitStreams = captureStreams();
+
+    const forceInitCode = await runCli(
+      ["init", "--mode", "package", "--skip-auth", "--skip-install", "--force", "--json"],
+      {
+        cwd: dir,
+        env: {},
+        uiOptions: { stdout: forceInitStreams.stdout, stderr: forceInitStreams.stderr },
+      },
+    );
+
+    expect(forceInitCode).toBe(0);
+    expect(readFileSync(path.join(dir, "src/lib/pcific.ts"), "utf8")).toContain("@pcific-generated");
+  });
+
+  it("supports init --setup-agent to merge MCP config and agent docs non-destructively", async () => {
+    const dir = makeTempDir();
+    writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "agent-app" }));
+    writeFileSync(path.join(dir, "tsconfig.json"), "{}");
+    mkdirSync(path.join(dir, ".cursor"), { recursive: true });
+    writeFileSync(
+      path.join(dir, ".cursor", "mcp.json"),
+      JSON.stringify({ mcpServers: { existing: { command: "echo", args: ["hi"] } } }),
+    );
+    writeFileSync(path.join(dir, "CLAUDE.md"), "# Existing Project Notes\n");
+
+    const streams = captureStreams();
+
+    const code = await runCli(
+      ["init", "--skip-auth", "--skip-install", "--setup-agent", "--json"],
+      {
+        cwd: dir,
+        env: {},
+        uiOptions: { stdout: streams.stdout, stderr: streams.stderr },
+      },
+    );
+
+    expect(code).toBe(0);
+    const cursorCfg = JSON.parse(readFileSync(path.join(dir, ".cursor/mcp.json"), "utf8"));
+    expect(cursorCfg.mcpServers.existing).toEqual({ command: "echo", args: ["hi"] });
+    expect(cursorCfg.mcpServers.pcific).toEqual({ command: "npx", args: ["-y", "pcific", "mcp"] });
+    expect(readFileSync(path.join(dir, "CLAUDE.md"), "utf8")).toContain("PCIFIC.md");
   });
 });

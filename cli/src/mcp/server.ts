@@ -5,6 +5,7 @@ import {
   normalizeBaseUrl,
   readMergedEnv,
 } from "../api/run.js";
+import { runMcpInstallCommand } from "./install.js";
 import {
   executeMcpTool,
   isMcpJsonObject,
@@ -212,14 +213,19 @@ export async function runMcpCommand(
   const stdout = options.stdout ?? process.stdout;
   const stderr = options.stderr ?? process.stderr;
 
+  if (args[0] === "install") {
+    return runMcpInstallCommand(args.slice(1), { cwd, stdout, stderr });
+  }
+
   let baseUrlFlag: string | undefined;
 
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index]!;
 
     if (arg === "--help" || arg === "-h") {
-      stdout.write("Usage: pcific mcp [--base-url <url>]\n");
-      stdout.write("Starts the local PCIFIC stdio MCP server (test keys only).\n");
+      stdout.write("Usage:\n");
+      stdout.write("  pcific mcp [--base-url <url>]          Start the local stdio MCP server (test keys only)\n");
+      stdout.write("  pcific mcp install [--dry-run] [--json] Merge PCIFIC MCP config into Cursor / Claude Code\n");
 
       return 0;
     }

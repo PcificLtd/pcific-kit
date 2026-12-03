@@ -76,11 +76,46 @@ describe("detectProject", () => {
       JSON.stringify({ dependencies: { express: "5.0.0" } }),
     );
     mkdirSync(path.join(expressDir, "lib", "pcific"), { recursive: true });
-    writeFileSync(path.join(expressDir, "lib", "pcific", "client.js"), "// generated\n");
+    writeFileSync(
+      path.join(expressDir, "lib", "pcific", "client.js"),
+      "// @pcific-generated 2026-12-01 mode=copy\n",
+    );
     const express = detectProject(expressDir);
     expect(express.framework).toBe("express");
     expect(express.existingMode).toBe("copy");
     expect(express.existingCopyDir).toBe("lib/pcific");
+  });
+
+  it("does not misclassify hand-written src/lib/pcific files without @pcific-generated as copy mode", () => {
+    const pkgDir = makeTempDir();
+    writeFileSync(
+      path.join(pkgDir, "package.json"),
+      JSON.stringify({
+        name: "handwritten-pkg-shop",
+        dependencies: { "@pcific/sdk": "0.3.0", next: "15.0.0" },
+      }),
+    );
+    mkdirSync(path.join(pkgDir, "src", "lib", "pcific"), { recursive: true });
+    writeFileSync(
+      path.join(pkgDir, "src", "lib", "pcific", "client.ts"),
+      'import { createPcificClient } from "@pcific/sdk";\nexport const pcific = createPcificClient();\n',
+    );
+
+    const detectedPkg = detectProject(pkgDir);
+    expect(detectedPkg.existingMode).toBe("package");
+    expect(detectedPkg.existingCopyDir).toBeUndefined();
+
+    const plainDir = makeTempDir();
+    writeFileSync(path.join(plainDir, "package.json"), JSON.stringify({ name: "handwritten-none" }));
+    mkdirSync(path.join(plainDir, "src", "lib", "pcific"), { recursive: true });
+    writeFileSync(
+      path.join(plainDir, "src", "lib", "pcific", "client.ts"),
+      "export const customHelper = () => true;\n",
+    );
+
+    const detectedPlain = detectProject(plainDir);
+    expect(detectedPlain.existingMode).toBe("none");
+    expect(detectedPlain.existingCopyDir).toBeUndefined();
   });
 
   it("detects Python projects when pyproject.toml exists without package.json", () => {

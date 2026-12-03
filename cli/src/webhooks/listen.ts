@@ -443,6 +443,7 @@ interface ParsedWebhookArgs {
   marketplaceId?: string;
   baseUrl?: string;
   allowRemote: boolean;
+  local: boolean;
   plain: boolean;
   json: boolean;
   help: boolean;
@@ -524,6 +525,7 @@ function parseWebhookArgs(args: string[], options: WebhooksCommandOptions): Pars
   const parsed: ParsedWebhookArgs = {
     subcommand: "help",
     allowRemote: false,
+    local: false,
     plain: Boolean(options.plain),
     json: wantsJson,
     help: false,
@@ -538,6 +540,8 @@ function parseWebhookArgs(args: string[], options: WebhooksCommandOptions): Pars
       parsed.help = true;
     } else if (arg === "--allow-remote") {
       parsed.allowRemote = true;
+    } else if (arg === "--local") {
+      parsed.local = true;
     } else if (arg === "--plain") {
       parsed.plain = true;
     } else if (arg === "--json") {
@@ -686,7 +690,7 @@ function emitWebhookError(
 
 function printUsage(out: (line: string) => void): void {
   out("Usage:");
-  out("  pcific webhooks listen --forward <url> [--port <port>] [--secret <secret>] [--allow-remote] [--plain] [--json]");
+  out("  pcific webhooks listen --forward <url> [--port <port>] [--secret <secret>] [--local] [--base-url <url>] [--marketplace-id <id>] [--allow-remote] [--plain] [--json]");
   out("  pcific webhooks trigger <eventType> --forward <url> [--secret <secret>] [--marketplace-id <id>] [--allow-remote] [--plain] [--json]");
   out("  pcific webhooks list [--plain] [--json]");
 }
@@ -704,6 +708,166 @@ function formatDeliveryLine(report: DeliveryReport): string {
 function enableRawMode(stdin: CliInputStream, enabled: boolean): void {
   if (stdin.isTTY && stdin.setRawMode) {
     stdin.setRawMode(enabled);
+  }
+}
+
+function parseWebhookEnvelopeFromSse(rawData: string): SampleWebhookEnvelope | null {
+  if (!rawData.trim()) return null;
+
+  let decoded: WebhookJsonValue;
+
+  try {
+    decoded = parseJsonValue(rawData);
+  } catch {
+    return null;
+  }
+
+  if (!isJsonObject(decoded)) return null;
+
+  const candidate = isJsonObject(decoded.event) ? decoded.event : decoded;
+  const rawType = isJsonString(candidate.type) ? candidate.type : undefined;
+
+  if (!rawType) return null;
+
+  const eventType: WebhookEventType = isWebhookEventType(rawType)
+    ? rawType
+    : "safeguard.review_finished";
+
+  const id = isJsonString(candidate.id) && candidate.id ? candidate.id : `evt_${randomUUID()}`;
+
+  const createdAt = isJsonString(candidate.createdAt)
+    ? candidate.createdAt
+    : new Date().toISOString();
+
+  const marketplaceId = isJsonString(candidate.marketplaceId)
+    ? candidate.marketplaceId
+    : "shop_test";
+
+  const test = isJsonBoolean(candidate.test) ? candidate.test : true;
+  const data = isJsonObject(candidate.data) ? candidate.data : {};
+
+  return {
+    id,
+    type: eventType,
+    createdAt,
+    marketplaceId,
+    test,
+    data,
+  };
+}
+
+async function consumeLiveWebhookStream(options: {
+  baseUrl: string;
+  testKey: string;
+  marketplaceId?: string;
+  forwardUrl: string;
+  secret: string;
+  localUrl: string;
+  fetchFn: typeof globalThis.fetch;
+  signal: AbortSignal;
+  onDelivery: (report: DeliveryReport) => void;
+  onNotice: (message: string) => void;
+}): Promise<void> {
+  const streamUrl = new URL(`${options.baseUrl}/api/v1/webhooks/stream`);
+
+  if (options.marketplaceId) {
+    streamUrl.searchParams.set("marketplaceId", options.marketplaceId);
+  }
+
+  let response: Response;
+
+  try {
+    response = await options.fetchFn(streamUrl.toString(), {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${options.testKey}`,
+        Accept: "text/event-stream",
+      },
+      signal: options.signal,
+    });
+  } catch (failure) {
+    if (options.signal.aborted) return;
+
+    const msg = failure instanceof Error ? failure.message : String(failure);
+    options.onNotice(
+      `Could not connect to live test webhook stream (${msg}); continuing in local trigger mode on ${options.localUrl}.`,
+    );
+
+    return;
+  }
+
+  if (response.status === 404 || response.status === 501) {
+    options.onNotice(
+      `Live test webhook stream is not enabled on ${options.baseUrl} (HTTP ${response.status}); continuing in local trigger mode on ${options.localUrl}.`,
+    );
+
+    return;
+  }
+
+  if (!response.ok || !response.body) {
+    options.onNotice(
+      `Live test webhook stream returned HTTP ${response.status}; continuing in local trigger mode on ${options.localUrl}.`,
+    );
+
+    return;
+  }
+
+  options.onNotice(`Connected to live test webhook stream (${streamUrl.toString()}).`);
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  const processBlock = async (block: string): Promise<void> => {
+    const dataLines: string[] = [];
+
+    for (const rawLine of block.split(/\r?\n/)) {
+      if (!rawLine || rawLine.startsWith(":")) continue;
+
+      if (rawLine.startsWith("data:")) {
+        dataLines.push(rawLine.slice(5).trimStart());
+      }
+    }
+
+    if (dataLines.length === 0) return;
+
+    const envelope = parseWebhookEnvelopeFromSse(dataLines.join("\n"));
+
+    if (!envelope) return;
+
+    const report = await deliverSignedWebhook({
+      forwardUrl: options.forwardUrl,
+      secret: options.secret,
+      event: envelope,
+      fetch: options.fetchFn,
+    });
+
+    options.onDelivery(report);
+  };
+
+  try {
+    while (!options.signal.aborted) {
+      const chunk = await reader.read();
+
+      if (chunk.done) break;
+
+      buffer += decoder.decode(chunk.value, { stream: true });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() ?? "";
+
+      for (const block of blocks) {
+        if (options.signal.aborted) break;
+        await processBlock(block);
+      }
+    }
+
+    if (!options.signal.aborted && buffer.trim().length > 0) {
+      await processBlock(buffer);
+    }
+  } catch {
+    // Stream aborted or closed cleanly on shutdown.
+  } finally {
+    reader.releaseLock();
   }
 }
 
@@ -1000,6 +1164,48 @@ export async function runWebhooksCommand(
     const secret = configuredSecret ?? generateLocalWebhookSecret();
     const marketplaceId = parsed.marketplaceId ?? (env.get("PCIFIC_MARKETPLACE_ID")?.trim() || undefined);
 
+    const testKey = env.get("PCIFIC_TEST_KEY")?.trim();
+
+    if (testKey && testKey.startsWith("pcific_live_")) {
+      emitWebhookError(out, err, parsed.json, {
+        code: "LIVE_KEY_REFUSED",
+        error: "Refusing to run webhooks listen with a live API key (pcific_live_***).",
+        tryThis: "Set PCIFIC_TEST_KEY to a test key (pcific_test_...) in your environment or .env file.",
+      });
+
+      return 1;
+    }
+
+    let resolvedStreamBaseUrl: string | undefined;
+
+    if (testKey && !parsed.local) {
+      try {
+        resolvedStreamBaseUrl = normalizeBaseUrl(
+          parsed.baseUrl ?? options.baseUrl ?? env.get("PCIFIC_BASE_URL")?.trim() ?? DEFAULT_BASE_URL,
+        );
+      } catch (error) {
+        if (error instanceof BaseUrlError) {
+          emitWebhookError(out, err, parsed.json, {
+            code: error.code,
+            error: error.message,
+            tryThis: error.tryThis,
+          });
+
+          return 1;
+        }
+
+        throw error;
+      }
+    }
+
+    const emitDelivery = (report: DeliveryReport): void => {
+      if (parsed.json) {
+        out(JSON.stringify(report));
+      } else {
+        out(formatDeliveryLine(report));
+      }
+    };
+
     let handle: WebhookListenerHandle;
 
     try {
@@ -1010,13 +1216,7 @@ export async function runWebhooksCommand(
         marketplaceId,
         allowRemote: parsed.allowRemote,
         fetch: fetchFn,
-        onDelivery: (report) => {
-          if (parsed.json) {
-            out(JSON.stringify(report));
-          } else {
-            out(formatDeliveryLine(report));
-          }
-        },
+        onDelivery: emitDelivery,
       });
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
@@ -1031,6 +1231,7 @@ export async function runWebhooksCommand(
     }
 
     const displayedSecret = secretWasGenerated ? handle.secret : "[configured]";
+    const liveStreamEnabled = Boolean(testKey && resolvedStreamBaseUrl && !parsed.local);
 
     if (parsed.json) {
       const startPayload = JSON.stringify({
@@ -1039,6 +1240,7 @@ export async function runWebhooksCommand(
         port: handle.port,
         forwardUrl: handle.forwardUrl,
         secret: displayedSecret,
+        liveStream: liveStreamEnabled,
       });
 
       if (secretWasGenerated) {
@@ -1056,10 +1258,35 @@ export async function runWebhooksCommand(
         out("Local signing secret: [configured]");
       }
 
+      if (liveStreamEnabled) {
+        out(`Connecting to live test webhook stream at ${resolvedStreamBaseUrl}/api/v1/webhooks/stream (use --local to stay offline)...`);
+      }
+
       out(`Trigger via HTTP: POST ${handle.url}/trigger/<eventType>`);
       out(
         "Shortcuts (TTY): [d] dispute_pack.ready  [s] safeguard.review_finished  [o] orbit.finished  [m] message_check.flagged  [q] quit",
       );
+    }
+
+    const streamAbort = new AbortController();
+
+    if (liveStreamEnabled && testKey && resolvedStreamBaseUrl) {
+      void consumeLiveWebhookStream({
+        baseUrl: resolvedStreamBaseUrl,
+        testKey,
+        marketplaceId,
+        forwardUrl: handle.forwardUrl,
+        secret: handle.secret,
+        localUrl: handle.url,
+        fetchFn,
+        signal: streamAbort.signal,
+        onDelivery: emitDelivery,
+        onNotice: (message) => {
+          if (!parsed.json) {
+            out(message);
+          }
+        },
+      });
     }
 
     const stdin: CliInputStream = options.stdin ?? process.stdin;
@@ -1071,6 +1298,7 @@ export async function runWebhooksCommand(
         if (closed) return;
         closed = true;
 
+        streamAbort.abort();
         enableRawMode(stdin, false);
         stdin.pause();
         process.off("SIGINT", shutdown);

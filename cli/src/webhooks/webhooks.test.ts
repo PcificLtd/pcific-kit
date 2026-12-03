@@ -565,4 +565,185 @@ describe("startWebhookListener and runWebhooksCommand", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("connects to live SSE /api/v1/webhooks/stream when test key is configured, signs and forwards real events, and supports --local and 404 fallback", async () => {
+    const forwarded: Array<{ body: string; signature: string | undefined }> = [];
+
+    const receiver = createServer(async (req, res) => {
+      const body = await readBody(req);
+      forwarded.push({
+        body,
+        signature: getHeader(req, "pcific-signature"),
+      });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ received: true }));
+    });
+
+    await new Promise<void>((resolve) => receiver.listen(0, "127.0.0.1", () => resolve()));
+    const receiverAddr = receiver.address();
+
+    if (!isAddressInfo(receiverAddr)) {
+      throw new Error("Expected TCP AddressInfo from receiver server.");
+    }
+
+    const forwardUrl = `http://127.0.0.1:${receiverAddr.port}/hook`;
+    let streamRequests = 0;
+    let streamAuth = "";
+    let streamPath = "";
+    let return404 = false;
+
+    const sseServer = createServer((req, res) => {
+      streamRequests += 1;
+      streamAuth = getHeader(req, "authorization") ?? "";
+      streamPath = req.url ?? "";
+
+      if (return404) {
+        res.writeHead(404, { "content-type": "application/json" });
+        res.end(JSON.stringify({ code: "NOT_FOUND", error: "Stream not enabled" }));
+
+        return;
+      }
+
+      res.writeHead(200, {
+        "content-type": "text/event-stream",
+        "cache-control": "no-cache",
+      });
+
+      const envelope = buildSampleWebhookEvent("safeguard.review_finished", {
+        marketplaceId: "shop-live-sse",
+        test: true,
+        eventId: "evt_sse_live_1",
+      });
+
+      res.write(`: heartbeat\n\nevent: webhook\ndata: ${JSON.stringify(envelope)}\n\n`);
+      setTimeout(() => {
+        res.end();
+      }, 60);
+    });
+
+    await new Promise<void>((resolve) => sseServer.listen(0, "127.0.0.1", () => resolve()));
+    const sseAddr = sseServer.address();
+
+    if (!isAddressInfo(sseAddr)) {
+      throw new Error("Expected TCP AddressInfo from SSE server.");
+    }
+
+    const sseBaseUrl = `http://127.0.0.1:${sseAddr.port}`;
+    const secret = "whsec_sse_live_secret_123";
+
+    try {
+      const stdin = Object.assign(new PassThrough(), {
+        isTTY: true,
+        setRawMode: () => {},
+      });
+
+      const outLines: string[] = [];
+
+      const listenPromise = runWebhooksCommand(
+        [
+          "listen",
+          "--forward",
+          forwardUrl,
+          "--port",
+          "0",
+          "--secret",
+          secret,
+          "--base-url",
+          sseBaseUrl,
+        ],
+        {
+          stdin,
+          stdout: (line) => outLines.push(line),
+          stderr: (line) => outLines.push(line),
+          env: {
+            PCIFIC_TEST_KEY: "pcific_test_sse_key_1234",
+            PCIFIC_MARKETPLACE_ID: "shop-live-sse",
+          },
+        },
+      );
+
+      await new Promise<void>((resolve, reject) => {
+        const deadline = Date.now() + 3000;
+
+        const poll = () => {
+          if (forwarded.length >= 1) {
+            resolve();
+          } else if (Date.now() > deadline) {
+            reject(new Error(`Timed out waiting for SSE forwarded webhook. Output: ${outLines.join("\n")}`));
+          } else {
+            setTimeout(poll, 20);
+          }
+        };
+
+        poll();
+      });
+
+      stdin.write("q");
+      expect(await listenPromise).toBe(0);
+
+      expect(streamRequests).toBe(1);
+      expect(streamAuth).toBe("Bearer pcific_test_sse_key_1234");
+      expect(streamPath).toBe("/api/v1/webhooks/stream?marketplaceId=shop-live-sse");
+      expect(forwarded).toHaveLength(1);
+
+      const verified = await verifyWebhookSignature({
+        rawBody: forwarded[0]!.body,
+        signatureHeader: forwarded[0]!.signature ?? "",
+        secret,
+      });
+
+      expect(verified.valid).toBe(true);
+      expect(outLines.join("\n")).toContain("safeguard.review_finished");
+
+      // --local must skip connecting to /api/v1/webhooks/stream
+      const localStdin = Object.assign(new PassThrough(), {
+        isTTY: true,
+        setRawMode: () => {},
+      });
+
+      const localOut: string[] = [];
+
+      const localPromise = runWebhooksCommand(
+        ["listen", "--forward", forwardUrl, "--port", "0", "--local", "--base-url", sseBaseUrl],
+        {
+          stdin: localStdin,
+          stdout: (line) => localOut.push(line),
+          env: { PCIFIC_TEST_KEY: "pcific_test_sse_key_1234" },
+        },
+      );
+
+      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+      localStdin.write("q");
+      expect(await localPromise).toBe(0);
+      expect(streamRequests).toBe(1);
+
+      // 404 fallback stays running cleanly with a helpful message
+      return404 = true;
+
+      const fallbackStdin = Object.assign(new PassThrough(), {
+        isTTY: true,
+        setRawMode: () => {},
+      });
+
+      const fallbackOut: string[] = [];
+
+      const fallbackPromise = runWebhooksCommand(
+        ["listen", "--forward", forwardUrl, "--port", "0", "--base-url", sseBaseUrl],
+        {
+          stdin: fallbackStdin,
+          stdout: (line) => fallbackOut.push(line),
+          stderr: (line) => fallbackOut.push(line),
+          env: { PCIFIC_TEST_KEY: "pcific_test_sse_key_1234" },
+        },
+      );
+
+      await new Promise<void>((resolve) => setTimeout(resolve, 80));
+      fallbackStdin.write("q");
+      expect(await fallbackPromise).toBe(0);
+      expect(fallbackOut.join("\n")).toMatch(/local/i);
+    } finally {
+      await new Promise<void>((resolve) => receiver.close(() => resolve()));
+      await new Promise<void>((resolve) => sseServer.close(() => resolve()));
+    }
+  });
 });

@@ -12,7 +12,7 @@ export type CliJsonValue =
 export type CliJsonObject = { [key: string]: CliJsonValue };
 
 const SECRET_PATTERN =
-  /\bpcific_(test|live)_(?!safeguard\b|orbit\b|ask\b|message_check\b)[A-Za-z0-9_-]{6,}/g;
+  /\bpcific_(test|live)_(?!safeguard\b|orbit\b|ask\b|message_check\b|pixel_trace\b|dispute_pack\b)[A-Za-z0-9_-]{6,}/g;
 
 const WEBHOOK_SECRET_PATTERN = /whsec_[A-Za-z0-9_-]+/g;
 
