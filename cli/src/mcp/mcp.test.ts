@@ -512,7 +512,7 @@ describe("MCP JSON-RPC handler", () => {
   });
 
   it("supports pcific_search_api, pcific_describe_api, pcific_test_pixel_trace (with retract), pcific_test_dispute_pack, pcific_smoke, and stub: true header", async () => {
-    const testKey = "pcific_test_v03_mcp_key_1234";
+    const testKey = "pcific_test_example_mcp_key_1234";
     const seenHeaders: Array<{ path: string; method: string; stub: string | null }> = [];
 
     const mockFetch: typeof globalThis.fetch = async (input, init) => {
@@ -727,7 +727,7 @@ describe("MCP JSON-RPC handler", () => {
         cwd: dir,
         stdout: applyOut,
         stderr: new PassThrough(),
-        env: { PCIFIC_TEST_KEY: "pcific_test_must_not_be_written_to_json" },
+        env: { PCIFIC_TEST_KEY: "pcific_test_example_not_written_to_json" },
       });
 
       expect(applyCode).toBe(0);
@@ -759,7 +759,7 @@ describe("MCP JSON-RPC handler", () => {
                 command: "npx",
                 args: ["pcific", "mcp"],
                 env: {
-                  PCIFIC_TEST_KEY: "pcific_test_existing_preserved_1234",
+                  PCIFIC_TEST_KEY: "pcific_test_example_preserved_1234",
                   PCIFIC_BASE_URL: "http://127.0.0.1:4321",
                 },
                 cwd: "./shop",
@@ -798,7 +798,7 @@ describe("MCP JSON-RPC handler", () => {
       expect(updated.mcpServers.pcific.command).toBe("npx");
       expect(updated.mcpServers.pcific.args).toEqual(["-y", "pcific", "mcp"]);
       expect(updated.mcpServers.pcific.env).toEqual({
-        PCIFIC_TEST_KEY: "pcific_test_existing_preserved_1234",
+        PCIFIC_TEST_KEY: "pcific_test_example_preserved_1234",
         PCIFIC_BASE_URL: "http://127.0.0.1:4321",
       });
       expect(updated.mcpServers.pcific.cwd).toBe("./shop");

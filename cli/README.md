@@ -1,6 +1,6 @@
 # pcific
 
-Zero-dependency open-source CLI for [PCIFIC Business](https://business.pcific.ai). Connect a project in one command, copy clean owned code into your repo (default) or install `@pcific/sdk`, search and edit all 142 API operations, push listing schemas, inspect usage and logs, test signed webhooks locally, and run a local test-key-only MCP server for coding agents.
+Zero-dependency open-source CLI for [PCIFIC Business](https://business.pcific.ai). Connect a project in one command, copy clean owned code into your repo (default) or install `@pcific/sdk`, search and edit all 192 API operations, push listing schemas, inspect usage and logs, test signed webhooks locally, and run a local test-key-only MCP server for coding agents.
 
 ## Quickstart
 
@@ -23,9 +23,9 @@ npx pcific init
 - `pcific doctor [--json]` — Verify `.env`, `.gitignore`, API key identity and scopes, daily test cap, and catalogue schema status.
 - `pcific go-live [--no-open] [--json]` — Run production preflight checks, open `/dashboard/keys` so the business owner creates the live key themselves, and print copy-ready production environment variables.
 
-### Universal OpenAPI CLI (all 142 public operations)
+### Universal OpenAPI CLI (all 192 public operations)
 
-- `pcific search "<query>" [--limit N] [--json]` — Search all 142 PCIFIC API operations offline in milliseconds.
+- `pcific search "<query>" [--limit N] [--json]` — Search all 192 PCIFIC API operations offline in milliseconds.
 - `pcific api list [--tag <tag>] [--json]` — List every public PCIFIC API operation.
 - `pcific api describe <operationId> [--json]` — Show HTTP method, path, parameters, body fields, and an example command.
 - `pcific api <operationId> [--param k=v] [--query k=v] [--data '<json>'|@file.json] [--dry-run] [--json]` — Preview locally (`--dry-run`) or execute any read/write operation (shop settings, tool settings, Message Check policy, embed branding, spend limits, documents, webhooks, shops) with automatic `Idempotency-Key` headers.

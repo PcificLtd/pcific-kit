@@ -7,7 +7,7 @@ Give customers AI answers with checked sources and optional word-for-word quotes
 Required fields have no `?`; optional fields end with `?`.
 
 - `POST /api/v1/ask-pcific` - Answer a customer's question from your documents, the item and, when allowed, the web.
-  Request (JSON: { question: string, quotes?: boolean, modelTier?: string | null, conversationId?: string | null, buyer?: object | null, item?: object | null })
+  Request (JSON: { question: string, quotes?: boolean, modelTier?: string | null, conversationId?: string | null, listingRef?: string | null, buyer?: object | null, item?: object | null })
   Response (200 JSON | text/event-stream: { conversationId: string | null, status: "answered" | "not_covered", answer: string, blocks: object[], sources: object[], quoteAvailable: boolean, supportLink: string | null, aiNotice: string | null, modelTier: object, release: string, warnings: string[], testAiStub?: boolean })
 - `GET /api/v1/ask-pcific/settings` - Ask PCIFIC's settings.
   Response (200 JSON: { enabled?: boolean, webSearch?: boolean, reviewMode?: string, fallbackMessage?: string | null, supportLink?: string | null, voice?: string | null, keepChats?: boolean, testAiStub?: boolean })

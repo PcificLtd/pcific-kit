@@ -292,9 +292,9 @@ describe("PCIFIC OpenAPI catalog & CLI API layer", () => {
     });
   });
 
-  it("loads all 142 public operations from packages/pcific-kit/openapi/openapi.json", () => {
+  it("loads all public operations from openapi/openapi.json", () => {
     const catalog = loadOpenApiCatalog({ openapiPath: realOpenApiPath });
-    expect(catalog.operations.length).toBe(142);
+    expect(catalog.operations.length).toBe(192);
     expect(catalog.tags).toContain("Safeguard");
     expect(catalog.tags).toContain("Account");
 
@@ -429,7 +429,7 @@ describe("PCIFIC OpenAPI catalog & CLI API layer", () => {
     expect(listCode).toBe(0);
     // SAFETY: runApiCommand list --json emits a JSON object with total.
     const listJson = JSON.parse(listOut.read()) as { total: number };
-    expect(listJson.total).toBe(142);
+    expect(listJson.total).toBe(192);
 
     const describeOut = createCaptureStream(true);
 

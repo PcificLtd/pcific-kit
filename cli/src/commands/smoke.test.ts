@@ -453,7 +453,7 @@ describe("pcific smoke and doctor --smoke", () => {
     try {
       const dir = mkdtempSync(path.join(tmpdir(), "pcific-smoke-strict-"));
       tempDirs.push(dir);
-      writeFileSync(path.join(dir, ".env"), "PCIFIC_TEST_KEY=pcific_test_strict_smoke_1234\n");
+      writeFileSync(path.join(dir, ".env"), "PCIFIC_TEST_KEY=pcific_test_example_smoke_1234\n");
 
       const streams = captureStreams();
 

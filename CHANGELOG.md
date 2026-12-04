@@ -2,6 +2,13 @@
 
 All notable changes to `pcific-kit`, `@pcific/sdk`, and `pcific` are documented in this file.
 
+## 0.3.0
+
+- Upgraded `@pcific/sdk` to `0.3.0`: added `@pcific/sdk/handlers` framework-agnostic route handlers, typed error and resilience helpers (safe 429 retry and timeouts), webhook and catalogue helpers, expanded TypeScript types, and offline OpenAPI 3.1 + README contract tests.
+- Upgraded `pcific` CLI to `0.3.0`: added `pcific add` (supporting `ui/shared/`, `ui/svelte/`, `ui/react/`, and `emails`), `pcific mock`, `pcific smoke`, `pcific mcp install`, live test webhook streaming, improved `init`, `sync`, `doctor`, and `go-live` checks, plus the Next.js App Router example in `examples/nextjs-app/` and updated `skills/pcific/SKILL.md`.
+- Synced `openapi/openapi.json`, `sdk/src/generated-types.ts`, and endpoint quick guides (`docs/ask-pcific.md`, `docs/listing-generation.md`, `docs/safeguard.md`, `docs/webhooks.md`) with live SSE streaming, test AI stubs (`X-PCIFIC-Test-AI`), live test webhook stream (`GET /api/v1/webhooks/stream`), and Prompt Harness endpoints.
+- Added macOS Zsh npm publish helper script (`scripts/publish-npm.zsh`).
+
 ## 0.2.0
 
 - Added the zero-dependency `pcific` CLI in `cli/` (`npx pcific init`, `login`, `logout`, `whoami`, `sync`, `doctor`, `search`, `api`, `schema push`, `usage`, `stats`, `logs`, `docs`, `mcp`, `webhooks`, `go-live`) supporting Copy mode (zero installed packages, TypeScript/JavaScript/Python) and Package mode (`@pcific/sdk`), strictly restricted to test keys.
