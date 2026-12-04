@@ -11,6 +11,9 @@ Required fields have no `?`; optional fields end with `?`.
 - `POST /api/v1/webhooks` - Add a signed webhook endpoint for this shop.
   Request (JSON: { url: string, test: boolean, events: string[] })
   Response (201 JSON: { endpoint: object, firstCreated: boolean, secret: string })
+- `GET /api/v1/webhooks/stream` - Stream live test-mode webhook envelopes over Server-Sent Events (text/event-stream) for local development.
+  Query: ?since=<string>
+  Response (200 text/event-stream: <SSE stream>)
 - `GET /api/v1/webhooks/{id}` - Read one of this shop's endpoints, in the same shape as an item in the list, plus deletedAt.
   Response (200 JSON: { id: string, url: string, test: boolean, events: string[], createdAt: string, deletedAt: string | null })
 - `PUT /api/v1/webhooks/{id}` - Edit the URL and event subscriptions.

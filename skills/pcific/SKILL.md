@@ -35,7 +35,7 @@ npx pcific smoke
 - `doctor` checks `.env`, `.gitignore`, test key validity, usage allowance, and published listing schema readiness (`doctor --smoke` also runs the smoke suite).
 - `smoke` discovers active scopes from `GET /api/v1/key` and runs one free `X-PCIFIC-Test-AI: stub` check per permitted tool (including PixelTrace create + retract cleanup), reporting latency and `tryThis` guidance on failure. Filter with `--tools message-check,safeguard`.
 
-### 2. Discover any of the 142 public API operations locally (zero network calls)
+### 2. Discover any of the 192 public API operations locally (zero network calls)
 
 ```bash
 npx pcific search "safeguard settings"

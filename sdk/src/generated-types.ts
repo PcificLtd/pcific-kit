@@ -4,7 +4,6 @@
  */
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
-
 export type JsonObject = { [key: string]: JsonValue };
 
 export type WebhookEvent = {
@@ -12,10 +11,10 @@ export type WebhookEvent = {
   createdAt: string;
   marketplaceId: string;
   test: boolean;
-  type: "orbit.draft_ready" | "orbit.price_ready" | "orbit.safeguard_ready" | "orbit.finished" | "orbit.failed" | "safeguard.review_finished" | "pixeltrace.capture_ready" | "pixeltrace.capture_completed" | "ask.document_changed" | "dispute_pack.ready" | "dispute_pack.released" | "dispute_pack.email_problem" | "webhook.test";
+  type: "orbit.draft_ready" | "orbit.price_ready" | "orbit.safeguard_ready" | "orbit.finished" | "orbit.failed" | "safeguard.review_finished" | "pixeltrace.capture_ready" | "pixeltrace.capture_completed" | "ask.document_changed" | "message_check.flagged" | "dispute_pack.ready" | "dispute_pack.released" | "dispute_pack.email_problem" | "webhook.test";
   data: {
     id: string;
-    resource: "orbit" | "safeguard" | "pixeltrace" | "document" | "dispute_pack" | "test";
+    resource: "orbit" | "safeguard" | "pixeltrace" | "document" | "message-check" | "dispute_pack" | "test";
     status: string;
     error?: {
       error: string;
@@ -862,7 +861,7 @@ export type SafeguardFailed = {
 
 export type ToolError = {
   error: string;
-  code: "SAFEGUARD_TIMED_OUT" | "ORBIT_TIMED_OUT" | "ORBIT_STOPPED" | "ORBIT_UNFINISHED" | "ORBIT_NO_CATEGORY" | "ORBIT_PHOTOS_DONT_MATCH" | "ORBIT_MODEL_FAILED" | "AI_PROVIDERS_BLOCKED" | "CURRENCY_NOT_IN_SCHEMA" | "SAFEGUARD_BUSY" | "SAFEGUARD_UNFINISHED" | "SAFEGUARD_MODEL_FAILED" | "BYO_PROVIDER_ERROR" | "SAFEGUARD_STOPPED" | "SAFEGUARD_NOT_SAVED" | "DISPUTE_PACK_MODEL_FAILED" | "DISPUTE_PACK_PDF_TOO_LARGE" | "DISPUTE_PACK_PDF_TOO_LONG" | "TEST_AI_MODE_MISMATCH" | "INVALID_TEST_AI_MODE" | "MARKETPLACE_ID_REQUIRED" | "INVALID_ADDRESS" | "QUERY_PARAMETER_REPEATED" | "INVALID_JSON" | "INVALID_FIELD" | "INVALID_SETTING" | "INVALID_IDEMPOTENCY_KEY" | "MESSAGE_CHECK_FIELD_INVALID" | "INVALID_BODY" | "MESSAGE_CHECK_RECEIPT_INVALID" | "MESSAGE_CHECK_POLICY_INVALID" | "INVALID_MONITORING_RANGE" | "SPEND_LIMITS_REJECTED" | "INVALID_FAILURES" | "INVALID_REQUEST_FILTERS" | "INVALID_REQUEST_ID" | "LOG_EXPORT_TOO_LARGE" | "ASK_QUESTION_MISSING" | "ASK_QUESTION_INVALID" | "ASK_QUESTION_TOO_LONG" | "ASK_ACCOUNT_ID_INVALID" | "ASK_PRICE_INVALID" | "ASK_QUOTES_INVALID" | "MODEL_TIER_INVALID" | "INVALID_ITEM" | "ASK_ITEM_ID_NOT_ALLOWED" | "ASK_CHATS_OFF" | "ASK_ITEM_LOOKUP_NOT_CONFIGURED" | "INVALID_ITEM_SOURCE" | "INVALID_LIMIT" | "INVALID_DOCUMENT_TAGS" | "DOCUMENT_TITLE_MISSING" | "DOCUMENT_CONTENT_MISSING" | "DOCUMENT_FILE_MISSING" | "INVALID_UPLOAD" | "DOCUMENT_TITLE_TOO_LONG" | "DOCUMENT_ADDRESS_NOT_ALLOWED" | "DOCUMENT_EMPTY" | "DOCUMENT_NOT_HTML" | "DECISION_MISSING" | "NOT_A_FORM" | "NO_PHOTOS" | "NOTHING_TO_LIST" | "NOTES_TOO_SHORT" | "NOTES_TOO_LONG" | "LISTING_REQUIRED" | "CATEGORY_REQUIRED" | "INVALID_LISTING" | "NOTHING_TO_DO" | "QUERY_PARAMETER_UNKNOWN" | "PIXEL_TRACE_LISTING_ID_INVALID" | "MODEL_TIER_NOT_SUPPORTED" | "PIXEL_TRACE_NO_PHOTO" | "PIXEL_TRACE_CONFIRM_INVALID" | "PIXEL_TRACE_LISTING_URL_INVALID" | "PIXEL_TRACE_DEVICE_KEY_INVALID" | "PIXEL_TRACE_SHOT_INVALID" | "PIXEL_TRACE_UPLOAD_CUT_SHORT" | "PIXEL_TRACE_UPLOAD_INCOMPLETE" | "PIXEL_TRACE_EVIDENCE_INVALID" | "MISSING_API_KEY" | "UNAUTHORIZED" | "KEY_REVOKED" | "KEY_EXPIRED" | "SIGNATURE_REQUIRED" | "SIGNATURE_INVALID" | "SIGNATURE_EXPIRED" | "OUT_OF_CREDITS" | "BUSINESS_SUSPENDED" | "LIVE_KEYS_OFF" | "KEY_NOT_ALLOWED" | "WEBHOOK_TEST_ONLY" | "EMBED_SESSION_ZDR_MESSAGE_CHECK_ONLY" | "ASK_TURNED_OFF" | "REVIEW_MODE_NEEDS_DASHBOARD" | "DOCUMENT_DECISION_NEEDS_DASHBOARD" | "ORBIT_TURNED_OFF" | "SAFEGUARD_TURNED_OFF" | "DISPUTE_PACK_OFF_DASHBOARD_ONLY" | "EMAIL_SETTINGS_DASHBOARD_ONLY" | "PIXEL_TRACE_TURNED_OFF" | "PIXEL_TRACE_TEST_KEY_ONLY" | "PIXEL_TRACE_PHONE_ONLY" | "PIXEL_TRACE_MOVE_CODE_WRONG" | "PIXEL_TRACE_MOVE_LOCKED" | "PIXEL_TRACE_SIGNATURE_INVALID" | "KEY_LINK_NOT_FOR_BROWSERS" | "MARKETPLACE_NOT_FOUND" | "WRONG_SHOP" | "NOT_FOUND" | "REQUEST_NOT_FOUND" | "ASK_CONVERSATION_NOT_FOUND" | "ASK_ITEM_NOT_FOUND" | "ORBIT_LISTING_NOT_FOUND" | "DISPUTE_PACK_NO_EVIDENCE" | "UNSUBSCRIBE_LINK_INVALID" | "TEAM_ADDRESS_LINK_INVALID" | "METHOD_NOT_ALLOWED" | "SIGNATURE_REPLAYED" | "WEBHOOK_LIMIT" | "IDEMPOTENCY_KEY_IN_USE" | "WEBHOOK_UPDATE_INVALID" | "DISPUTE_EVIDENCE_HELD" | "LAST_MARKETPLACE" | "SETTINGS_CONFLICT" | "ASK_NO_DOCUMENTS" | "ASK_NO_ITEM_SOURCE" | "DOCUMENT_LIMIT_REACHED" | "DOCUMENT_NOT_A_WEB_PAGE" | "VERSION_NOT_WAITING" | "ORBIT_NO_SCHEMA" | "PRICING_OFF" | "SAFEGUARD_OFF" | "LISTING_NOT_READY" | "ORBIT_PROCESSING_EXPIRED" | "OUTCOME_ALREADY_REPORTED" | "MONITORING_OFF" | "REQUEST_REFUSED" | "NO_CHANGES" | "EDIT_CHAT_OFF" | "NO_PROPOSED_CHANGE" | "CHANGE_NOT_APPLIED" | "SAFEGUARD_NO_SCHEMA" | "ORBIT_LISTING_NOT_READY" | "REVIEW_NOT_READY" | "NO_OPEN_QUESTIONS" | "TOO_MANY_ANSWER_ROUNDS" | "DISPUTE_PACK_OFF" | "BATCH_ALREADY_STORING" | "ORDER_EXISTS" | "MESSAGE_EXISTS" | "ORDER_OTHER_LISTING" | "DISPUTE_EXISTS" | "EVIDENCE_CHANGED" | "REPORT_NOT_READY" | "DISPUTE_CLOSED" | "REPORT_ALREADY_WRITING" | "EMAIL_SENDING_OFF" | "PIXEL_TRACE_TEST_GROUPS_FULL" | "PIXEL_TRACE_GROUP_FULL" | "PIXEL_TRACE_TEST_PHOTOS_FULL" | "PIXEL_TRACE_PHOTOS_CHANGED" | "PIXEL_TRACE_TOO_FEW_PHOTOS" | "PIXEL_TRACE_NOT_CONFIRMED" | "PIXEL_TRACE_RETRACTED" | "PIXEL_TRACE_PREFIX_RESERVED" | "PIXEL_TRACE_PREFIX_TAKEN" | "PIXEL_TRACE_LINK_ALREADY_OPENED" | "PIXEL_TRACE_CAMERA_NOT_OPENED" | "PIXEL_TRACE_STILL_SENDING" | "PIXEL_TRACE_SHOT_USED" | "KEY_LINK_NOT_READY" | "KEY_LINK_ALREADY_CONNECTED" | "BODY_TOO_LARGE" | "LOGO_TOO_LARGE" | "CSS_TOO_LARGE" | "SCHEMA_TOO_LARGE" | "SCHEMA_EXPORT_TOO_LARGE" | "DOCUMENT_FILE_TOO_LARGE" | "DOCUMENT_TOO_LARGE" | "DOCUMENTS_FULL" | "PHOTOS_TOO_LARGE" | "PIXEL_TRACE_TOO_LARGE" | "RATE_LIMITED" | "TEST_DAILY_CAP_REACHED" | "SPEND_LIMIT_REACHED" | "WEBHOOK_TEST_QUEUE_FULL" | "ASK_CHAT_TOO_FAST" | "DOCUMENT_UPLOAD_LIMIT" | "DOCUMENT_REFRESH_TOO_SOON" | "PHOTO_UPLOAD_BUSINESS_BUSY" | "TOO_MANY_ATTEMPTS" | "PIXEL_TRACE_TOO_MANY_REQUESTS" | "INTERNAL" | "SCHEMA_INTEGRITY" | "ORBIT_LISTING_UNREADABLE" | "PIXEL_TRACE_PHOTO_FAILED" | "KEY_LINK_UNREADABLE_KEY" | "BACKEND_UNAVAILABLE" | "ASK_ITEM_LOOKUP_FAILED" | "ASK_MODEL_FAILED" | "ASK_EMPTY_ANSWER" | "DOCUMENT_FETCH_FAILED" | "PHOTO_STORAGE_FAILED" | "EDIT_CHAT_FAILED" | "PIXEL_TRACE_STORAGE_FAILED" | "KEY_CHECK_UNAVAILABLE" | "SPEND_LIMIT_CHECK_FAILED" | "CREDIT_CHECK_FAILED" | "WEBHOOK_LOOKUP_FAILED" | "REQUEST_CONTENTS_UNAVAILABLE" | "DOCUMENT_UPLOAD_BUSY" | "PHOTO_UPLOAD_BUSY" | "DISPUTE_PACK_STORAGE_FAILED" | "DISPUTE_PACK_IMPORT_BUSY" | "PIXEL_TRACE_SIGNING_KEY_UNAVAILABLE" | "ASK_TIMEOUT" | "WEBHOOK_URL_INVALID" | "WEBHOOK_EVENTS_INVALID" | "IDEMPOTENCY_KEY_REUSED" | "LOGO_NOT_PNG" | "LOGO_DAMAGED" | "LOGO_SIZE" | "LOGO_NOT_TRANSPARENT" | "SCAN_NOT_ALLOWED" | "SCAN_UNREACHABLE" | "SCAN_TIMED_OUT" | "SCAN_TOO_LARGE" | "SCHEMA_STORAGE_FULL" | "SCHEMA_INVALID" | "CATEGORY_INVALID" | "TOO_MANY_CATEGORIES" | "NOTHING_TO_PUBLISH" | "PUBLISH_INVALID" | "DOCUMENT_UNREADABLE" | "TOO_MANY_PHOTOS" | "PHOTOS_REFUSED" | "PHOTOS_NOT_FOUND" | "CATEGORY_NOT_FOUND" | "UNKNOWN_QUESTION" | "PHOTOS_REQUIRED" | "REWRITE_NO_FIELDS" | "UNKNOWN_FIELD" | "RULE_CANNOT_DELIVER" | "PHOTO_URL_REFUSED" | "CAPTURE_URL_NOT_ALLOWED" | "CAPTURE_NOT_A_LISTING" | "CAPTURE_FETCH_FAILED" | "DISPUTE_PACK_TOO_LARGE" | "PIXEL_TRACE_PHOTO_REFUSED" | "PIXEL_TRACE_NOT_JPEG" | "DOCUMENT_UPLOAD_TIMEOUT" | "PHOTO_UPLOAD_TIMEOUT" | "DOCUMENT_TYPE_NOT_SUPPORTED" | "PIXEL_TRACE_CONTENT_TYPE" | "RELEASE_REVOKED" | "RELEASE_EXPIRED" | "SELLER_LINK_EXPIRED" | "SELLER_LINK_REVOKED" | "PIXEL_TRACE_CAPTURE_CLOSED" | "PIXEL_TRACE_SHOT_EXPIRED";
+  code: "SAFEGUARD_TIMED_OUT" | "ORBIT_TIMED_OUT" | "ORBIT_STOPPED" | "ORBIT_UNFINISHED" | "ORBIT_NO_CATEGORY" | "ORBIT_PHOTOS_DONT_MATCH" | "ORBIT_MODEL_FAILED" | "AI_PROVIDERS_BLOCKED" | "CURRENCY_NOT_IN_SCHEMA" | "SAFEGUARD_BUSY" | "SAFEGUARD_UNFINISHED" | "SAFEGUARD_MODEL_FAILED" | "BYO_PROVIDER_ERROR" | "SAFEGUARD_STOPPED" | "SAFEGUARD_NOT_SAVED" | "DISPUTE_PACK_MODEL_FAILED" | "DISPUTE_PACK_PDF_TOO_LARGE" | "DISPUTE_PACK_PDF_TOO_LONG" | "TEST_AI_MODE_MISMATCH" | "INVALID_TEST_AI_MODE" | "MARKETPLACE_ID_REQUIRED" | "INVALID_ADDRESS" | "QUERY_PARAMETER_REPEATED" | "INVALID_JSON" | "INVALID_FIELD" | "INVALID_SETTING" | "INVALID_IDEMPOTENCY_KEY" | "MESSAGE_CHECK_FIELD_INVALID" | "INVALID_BODY" | "MESSAGE_CHECK_RECEIPT_INVALID" | "MESSAGE_CHECK_POLICY_INVALID" | "INVALID_TOOL" | "INVALID_PROFILE_LABEL" | "CANNOT_DELETE_DEFAULT_PROFILE" | "PROMPT_SLOT_EMPTY" | "PROMPT_SLOT_TOO_LONG" | "INVALID_EVENT_SOURCE" | "INVALID_DAYS" | "NO_TRAFFIC_YET" | "INVALID_DECISION_OPTION" | "INVALID_LISTING_REF" | "INVALID_OUTCOME" | "INVALID_OUTCOME_SOURCE" | "INVALID_PRICE_PENCE" | "ZDR_SIMULATION_UNAVAILABLE" | "EMPTY_QUESTION" | "INVALID_MONITORING_RANGE" | "SPEND_LIMITS_REJECTED" | "INVALID_FAILURES" | "INVALID_REQUEST_FILTERS" | "INVALID_REQUEST_ID" | "LOG_EXPORT_TOO_LARGE" | "ASK_QUESTION_MISSING" | "ASK_QUESTION_INVALID" | "ASK_QUESTION_TOO_LONG" | "ASK_ACCOUNT_ID_INVALID" | "ASK_PRICE_INVALID" | "ASK_QUOTES_INVALID" | "MODEL_TIER_INVALID" | "INVALID_ITEM" | "ASK_ITEM_ID_NOT_ALLOWED" | "ASK_CHATS_OFF" | "ASK_ITEM_LOOKUP_NOT_CONFIGURED" | "INVALID_ITEM_SOURCE" | "INVALID_LIMIT" | "INVALID_DOCUMENT_TAGS" | "DOCUMENT_TITLE_MISSING" | "DOCUMENT_CONTENT_MISSING" | "DOCUMENT_FILE_MISSING" | "INVALID_UPLOAD" | "DOCUMENT_TITLE_TOO_LONG" | "DOCUMENT_ADDRESS_NOT_ALLOWED" | "DOCUMENT_EMPTY" | "DOCUMENT_NOT_HTML" | "DECISION_MISSING" | "NOT_A_FORM" | "NO_PHOTOS" | "NOTHING_TO_LIST" | "NOTES_TOO_SHORT" | "NOTES_TOO_LONG" | "LISTING_REQUIRED" | "CATEGORY_REQUIRED" | "INVALID_LISTING" | "NOTHING_TO_DO" | "QUERY_PARAMETER_UNKNOWN" | "PIXEL_TRACE_LISTING_ID_INVALID" | "MODEL_TIER_NOT_SUPPORTED" | "PIXEL_TRACE_NO_PHOTO" | "PIXEL_TRACE_CONFIRM_INVALID" | "PIXEL_TRACE_LISTING_URL_INVALID" | "PIXEL_TRACE_DEVICE_KEY_INVALID" | "PIXEL_TRACE_SHOT_INVALID" | "PIXEL_TRACE_UPLOAD_CUT_SHORT" | "PIXEL_TRACE_UPLOAD_INCOMPLETE" | "PIXEL_TRACE_EVIDENCE_INVALID" | "MISSING_API_KEY" | "UNAUTHORIZED" | "KEY_REVOKED" | "KEY_EXPIRED" | "SIGNATURE_REQUIRED" | "SIGNATURE_INVALID" | "SIGNATURE_EXPIRED" | "OUT_OF_CREDITS" | "BUSINESS_SUSPENDED" | "LIVE_KEYS_OFF" | "KEY_NOT_ALLOWED" | "WEBHOOK_TEST_ONLY" | "WEBHOOK_STREAM_TEST_ONLY" | "EMBED_SESSION_ZDR_MESSAGE_CHECK_ONLY" | "ASK_TURNED_OFF" | "REVIEW_MODE_NEEDS_DASHBOARD" | "DOCUMENT_DECISION_NEEDS_DASHBOARD" | "ORBIT_TURNED_OFF" | "SAFEGUARD_TURNED_OFF" | "DISPUTE_PACK_OFF_DASHBOARD_ONLY" | "EMAIL_SETTINGS_DASHBOARD_ONLY" | "PIXEL_TRACE_TURNED_OFF" | "PIXEL_TRACE_TEST_KEY_ONLY" | "PIXEL_TRACE_PHONE_ONLY" | "PIXEL_TRACE_MOVE_CODE_WRONG" | "PIXEL_TRACE_MOVE_LOCKED" | "PIXEL_TRACE_SIGNATURE_INVALID" | "KEY_LINK_NOT_FOR_BROWSERS" | "MARKETPLACE_NOT_FOUND" | "WRONG_SHOP" | "NOT_FOUND" | "REQUEST_NOT_FOUND" | "ASK_CONVERSATION_NOT_FOUND" | "ASK_ITEM_NOT_FOUND" | "ORBIT_LISTING_NOT_FOUND" | "DISPUTE_PACK_NO_EVIDENCE" | "UNSUBSCRIBE_LINK_INVALID" | "TEAM_ADDRESS_LINK_INVALID" | "METHOD_NOT_ALLOWED" | "SIGNATURE_REPLAYED" | "WEBHOOK_LIMIT" | "IDEMPOTENCY_KEY_IN_USE" | "WEBHOOK_UPDATE_INVALID" | "PROFILE_EXISTS" | "PROMPT_SLOT_LOCKED" | "PROMPT_HARNESS_FROZEN" | "INTEGRATION_WATCHDOG_ACTIVE" | "SLOT_IN_COOLDOWN" | "REVISION_ALREADY_DECIDED" | "DISPUTE_EVIDENCE_HELD" | "LAST_MARKETPLACE" | "SETTINGS_CONFLICT" | "ASK_NO_DOCUMENTS" | "ASK_NO_ITEM_SOURCE" | "DOCUMENT_LIMIT_REACHED" | "DOCUMENT_NOT_A_WEB_PAGE" | "VERSION_NOT_WAITING" | "ORBIT_NO_SCHEMA" | "PRICING_OFF" | "SAFEGUARD_OFF" | "LISTING_NOT_READY" | "ORBIT_PROCESSING_EXPIRED" | "OUTCOME_ALREADY_REPORTED" | "MONITORING_OFF" | "REQUEST_REFUSED" | "NO_CHANGES" | "EDIT_CHAT_OFF" | "NO_PROPOSED_CHANGE" | "CHANGE_NOT_APPLIED" | "SAFEGUARD_NO_SCHEMA" | "ORBIT_LISTING_NOT_READY" | "REVIEW_NOT_READY" | "NO_OPEN_QUESTIONS" | "TOO_MANY_ANSWER_ROUNDS" | "DISPUTE_PACK_OFF" | "BATCH_ALREADY_STORING" | "ORDER_EXISTS" | "MESSAGE_EXISTS" | "ORDER_OTHER_LISTING" | "DISPUTE_EXISTS" | "EVIDENCE_CHANGED" | "REPORT_NOT_READY" | "DISPUTE_CLOSED" | "REPORT_ALREADY_WRITING" | "EMAIL_SENDING_OFF" | "PIXEL_TRACE_TEST_GROUPS_FULL" | "PIXEL_TRACE_GROUP_FULL" | "PIXEL_TRACE_TEST_PHOTOS_FULL" | "PIXEL_TRACE_PHOTOS_CHANGED" | "PIXEL_TRACE_TOO_FEW_PHOTOS" | "PIXEL_TRACE_NOT_CONFIRMED" | "PIXEL_TRACE_RETRACTED" | "PIXEL_TRACE_PREFIX_RESERVED" | "PIXEL_TRACE_PREFIX_TAKEN" | "PIXEL_TRACE_LINK_ALREADY_OPENED" | "PIXEL_TRACE_CAMERA_NOT_OPENED" | "PIXEL_TRACE_STILL_SENDING" | "PIXEL_TRACE_SHOT_USED" | "KEY_LINK_NOT_READY" | "KEY_LINK_ALREADY_CONNECTED" | "BODY_TOO_LARGE" | "LOGO_TOO_LARGE" | "CSS_TOO_LARGE" | "SCHEMA_TOO_LARGE" | "SCHEMA_EXPORT_TOO_LARGE" | "DOCUMENT_FILE_TOO_LARGE" | "DOCUMENT_TOO_LARGE" | "DOCUMENTS_FULL" | "PHOTOS_TOO_LARGE" | "PIXEL_TRACE_TOO_LARGE" | "RATE_LIMITED" | "TEST_DAILY_CAP_REACHED" | "SPEND_LIMIT_REACHED" | "WEBHOOK_STREAM_LIMIT" | "WEBHOOK_TEST_QUEUE_FULL" | "MONTHLY_EDIT_CAP_REACHED" | "ASK_CHAT_TOO_FAST" | "DOCUMENT_UPLOAD_LIMIT" | "DOCUMENT_REFRESH_TOO_SOON" | "PHOTO_UPLOAD_BUSINESS_BUSY" | "TOO_MANY_ATTEMPTS" | "PIXEL_TRACE_TOO_MANY_REQUESTS" | "INTERNAL" | "SCHEMA_INTEGRITY" | "ORBIT_LISTING_UNREADABLE" | "PIXEL_TRACE_PHOTO_FAILED" | "KEY_LINK_UNREADABLE_KEY" | "BACKEND_UNAVAILABLE" | "ASK_ITEM_LOOKUP_FAILED" | "ASK_MODEL_FAILED" | "ASK_EMPTY_ANSWER" | "DOCUMENT_FETCH_FAILED" | "PHOTO_STORAGE_FAILED" | "EDIT_CHAT_FAILED" | "PIXEL_TRACE_STORAGE_FAILED" | "KEY_CHECK_UNAVAILABLE" | "SPEND_LIMIT_CHECK_FAILED" | "CREDIT_CHECK_FAILED" | "WEBHOOK_LOOKUP_FAILED" | "REQUEST_CONTENTS_UNAVAILABLE" | "DOCUMENT_UPLOAD_BUSY" | "PHOTO_UPLOAD_BUSY" | "DISPUTE_PACK_STORAGE_FAILED" | "DISPUTE_PACK_IMPORT_BUSY" | "PIXEL_TRACE_SIGNING_KEY_UNAVAILABLE" | "ASK_TIMEOUT" | "WEBHOOK_URL_INVALID" | "WEBHOOK_EVENTS_INVALID" | "IDEMPOTENCY_KEY_REUSED" | "LOGO_NOT_PNG" | "LOGO_DAMAGED" | "LOGO_SIZE" | "LOGO_NOT_TRANSPARENT" | "SCAN_NOT_ALLOWED" | "SCAN_UNREACHABLE" | "SCAN_TIMED_OUT" | "SCAN_TOO_LARGE" | "SCHEMA_STORAGE_FULL" | "SCHEMA_INVALID" | "CATEGORY_INVALID" | "TOO_MANY_CATEGORIES" | "NOTHING_TO_PUBLISH" | "PUBLISH_INVALID" | "DOCUMENT_UNREADABLE" | "TOO_MANY_PHOTOS" | "PHOTOS_REFUSED" | "PHOTOS_NOT_FOUND" | "CATEGORY_NOT_FOUND" | "UNKNOWN_QUESTION" | "PHOTOS_REQUIRED" | "REWRITE_NO_FIELDS" | "UNKNOWN_FIELD" | "RULE_CANNOT_DELIVER" | "PHOTO_URL_REFUSED" | "CAPTURE_URL_NOT_ALLOWED" | "CAPTURE_NOT_A_LISTING" | "CAPTURE_FETCH_FAILED" | "DISPUTE_PACK_TOO_LARGE" | "PIXEL_TRACE_PHOTO_REFUSED" | "PIXEL_TRACE_NOT_JPEG" | "DOCUMENT_UPLOAD_TIMEOUT" | "PHOTO_UPLOAD_TIMEOUT" | "DOCUMENT_TYPE_NOT_SUPPORTED" | "PIXEL_TRACE_CONTENT_TYPE" | "RELEASE_REVOKED" | "RELEASE_EXPIRED" | "SELLER_LINK_EXPIRED" | "SELLER_LINK_REVOKED" | "PIXEL_TRACE_CAPTURE_CLOSED" | "PIXEL_TRACE_SHOT_EXPIRED";
   tryThis: string;
   where?: string;
   requestId?: string;
@@ -872,7 +871,7 @@ export type ToolError = {
 
 export type Error = {
   error: string;
-  code: "SAFEGUARD_TIMED_OUT" | "ORBIT_TIMED_OUT" | "ORBIT_STOPPED" | "ORBIT_UNFINISHED" | "ORBIT_NO_CATEGORY" | "ORBIT_PHOTOS_DONT_MATCH" | "ORBIT_MODEL_FAILED" | "AI_PROVIDERS_BLOCKED" | "CURRENCY_NOT_IN_SCHEMA" | "SAFEGUARD_BUSY" | "SAFEGUARD_UNFINISHED" | "SAFEGUARD_MODEL_FAILED" | "BYO_PROVIDER_ERROR" | "SAFEGUARD_STOPPED" | "SAFEGUARD_NOT_SAVED" | "DISPUTE_PACK_MODEL_FAILED" | "DISPUTE_PACK_PDF_TOO_LARGE" | "DISPUTE_PACK_PDF_TOO_LONG" | "TEST_AI_MODE_MISMATCH" | "INVALID_TEST_AI_MODE" | "MARKETPLACE_ID_REQUIRED" | "INVALID_ADDRESS" | "QUERY_PARAMETER_REPEATED" | "INVALID_JSON" | "INVALID_FIELD" | "INVALID_SETTING" | "INVALID_IDEMPOTENCY_KEY" | "MESSAGE_CHECK_FIELD_INVALID" | "INVALID_BODY" | "MESSAGE_CHECK_RECEIPT_INVALID" | "MESSAGE_CHECK_POLICY_INVALID" | "INVALID_MONITORING_RANGE" | "SPEND_LIMITS_REJECTED" | "INVALID_FAILURES" | "INVALID_REQUEST_FILTERS" | "INVALID_REQUEST_ID" | "LOG_EXPORT_TOO_LARGE" | "ASK_QUESTION_MISSING" | "ASK_QUESTION_INVALID" | "ASK_QUESTION_TOO_LONG" | "ASK_ACCOUNT_ID_INVALID" | "ASK_PRICE_INVALID" | "ASK_QUOTES_INVALID" | "MODEL_TIER_INVALID" | "INVALID_ITEM" | "ASK_ITEM_ID_NOT_ALLOWED" | "ASK_CHATS_OFF" | "ASK_ITEM_LOOKUP_NOT_CONFIGURED" | "INVALID_ITEM_SOURCE" | "INVALID_LIMIT" | "INVALID_DOCUMENT_TAGS" | "DOCUMENT_TITLE_MISSING" | "DOCUMENT_CONTENT_MISSING" | "DOCUMENT_FILE_MISSING" | "INVALID_UPLOAD" | "DOCUMENT_TITLE_TOO_LONG" | "DOCUMENT_ADDRESS_NOT_ALLOWED" | "DOCUMENT_EMPTY" | "DOCUMENT_NOT_HTML" | "DECISION_MISSING" | "NOT_A_FORM" | "NO_PHOTOS" | "NOTHING_TO_LIST" | "NOTES_TOO_SHORT" | "NOTES_TOO_LONG" | "LISTING_REQUIRED" | "CATEGORY_REQUIRED" | "INVALID_LISTING" | "NOTHING_TO_DO" | "QUERY_PARAMETER_UNKNOWN" | "PIXEL_TRACE_LISTING_ID_INVALID" | "MODEL_TIER_NOT_SUPPORTED" | "PIXEL_TRACE_NO_PHOTO" | "PIXEL_TRACE_CONFIRM_INVALID" | "PIXEL_TRACE_LISTING_URL_INVALID" | "PIXEL_TRACE_DEVICE_KEY_INVALID" | "PIXEL_TRACE_SHOT_INVALID" | "PIXEL_TRACE_UPLOAD_CUT_SHORT" | "PIXEL_TRACE_UPLOAD_INCOMPLETE" | "PIXEL_TRACE_EVIDENCE_INVALID" | "MISSING_API_KEY" | "UNAUTHORIZED" | "KEY_REVOKED" | "KEY_EXPIRED" | "SIGNATURE_REQUIRED" | "SIGNATURE_INVALID" | "SIGNATURE_EXPIRED" | "OUT_OF_CREDITS" | "BUSINESS_SUSPENDED" | "LIVE_KEYS_OFF" | "KEY_NOT_ALLOWED" | "WEBHOOK_TEST_ONLY" | "EMBED_SESSION_ZDR_MESSAGE_CHECK_ONLY" | "ASK_TURNED_OFF" | "REVIEW_MODE_NEEDS_DASHBOARD" | "DOCUMENT_DECISION_NEEDS_DASHBOARD" | "ORBIT_TURNED_OFF" | "SAFEGUARD_TURNED_OFF" | "DISPUTE_PACK_OFF_DASHBOARD_ONLY" | "EMAIL_SETTINGS_DASHBOARD_ONLY" | "PIXEL_TRACE_TURNED_OFF" | "PIXEL_TRACE_TEST_KEY_ONLY" | "PIXEL_TRACE_PHONE_ONLY" | "PIXEL_TRACE_MOVE_CODE_WRONG" | "PIXEL_TRACE_MOVE_LOCKED" | "PIXEL_TRACE_SIGNATURE_INVALID" | "KEY_LINK_NOT_FOR_BROWSERS" | "MARKETPLACE_NOT_FOUND" | "WRONG_SHOP" | "NOT_FOUND" | "REQUEST_NOT_FOUND" | "ASK_CONVERSATION_NOT_FOUND" | "ASK_ITEM_NOT_FOUND" | "ORBIT_LISTING_NOT_FOUND" | "DISPUTE_PACK_NO_EVIDENCE" | "UNSUBSCRIBE_LINK_INVALID" | "TEAM_ADDRESS_LINK_INVALID" | "METHOD_NOT_ALLOWED" | "SIGNATURE_REPLAYED" | "WEBHOOK_LIMIT" | "IDEMPOTENCY_KEY_IN_USE" | "WEBHOOK_UPDATE_INVALID" | "DISPUTE_EVIDENCE_HELD" | "LAST_MARKETPLACE" | "SETTINGS_CONFLICT" | "ASK_NO_DOCUMENTS" | "ASK_NO_ITEM_SOURCE" | "DOCUMENT_LIMIT_REACHED" | "DOCUMENT_NOT_A_WEB_PAGE" | "VERSION_NOT_WAITING" | "ORBIT_NO_SCHEMA" | "PRICING_OFF" | "SAFEGUARD_OFF" | "LISTING_NOT_READY" | "ORBIT_PROCESSING_EXPIRED" | "OUTCOME_ALREADY_REPORTED" | "MONITORING_OFF" | "REQUEST_REFUSED" | "NO_CHANGES" | "EDIT_CHAT_OFF" | "NO_PROPOSED_CHANGE" | "CHANGE_NOT_APPLIED" | "SAFEGUARD_NO_SCHEMA" | "ORBIT_LISTING_NOT_READY" | "REVIEW_NOT_READY" | "NO_OPEN_QUESTIONS" | "TOO_MANY_ANSWER_ROUNDS" | "DISPUTE_PACK_OFF" | "BATCH_ALREADY_STORING" | "ORDER_EXISTS" | "MESSAGE_EXISTS" | "ORDER_OTHER_LISTING" | "DISPUTE_EXISTS" | "EVIDENCE_CHANGED" | "REPORT_NOT_READY" | "DISPUTE_CLOSED" | "REPORT_ALREADY_WRITING" | "EMAIL_SENDING_OFF" | "PIXEL_TRACE_TEST_GROUPS_FULL" | "PIXEL_TRACE_GROUP_FULL" | "PIXEL_TRACE_TEST_PHOTOS_FULL" | "PIXEL_TRACE_PHOTOS_CHANGED" | "PIXEL_TRACE_TOO_FEW_PHOTOS" | "PIXEL_TRACE_NOT_CONFIRMED" | "PIXEL_TRACE_RETRACTED" | "PIXEL_TRACE_PREFIX_RESERVED" | "PIXEL_TRACE_PREFIX_TAKEN" | "PIXEL_TRACE_LINK_ALREADY_OPENED" | "PIXEL_TRACE_CAMERA_NOT_OPENED" | "PIXEL_TRACE_STILL_SENDING" | "PIXEL_TRACE_SHOT_USED" | "KEY_LINK_NOT_READY" | "KEY_LINK_ALREADY_CONNECTED" | "BODY_TOO_LARGE" | "LOGO_TOO_LARGE" | "CSS_TOO_LARGE" | "SCHEMA_TOO_LARGE" | "SCHEMA_EXPORT_TOO_LARGE" | "DOCUMENT_FILE_TOO_LARGE" | "DOCUMENT_TOO_LARGE" | "DOCUMENTS_FULL" | "PHOTOS_TOO_LARGE" | "PIXEL_TRACE_TOO_LARGE" | "RATE_LIMITED" | "TEST_DAILY_CAP_REACHED" | "SPEND_LIMIT_REACHED" | "WEBHOOK_TEST_QUEUE_FULL" | "ASK_CHAT_TOO_FAST" | "DOCUMENT_UPLOAD_LIMIT" | "DOCUMENT_REFRESH_TOO_SOON" | "PHOTO_UPLOAD_BUSINESS_BUSY" | "TOO_MANY_ATTEMPTS" | "PIXEL_TRACE_TOO_MANY_REQUESTS" | "INTERNAL" | "SCHEMA_INTEGRITY" | "ORBIT_LISTING_UNREADABLE" | "PIXEL_TRACE_PHOTO_FAILED" | "KEY_LINK_UNREADABLE_KEY" | "BACKEND_UNAVAILABLE" | "ASK_ITEM_LOOKUP_FAILED" | "ASK_MODEL_FAILED" | "ASK_EMPTY_ANSWER" | "DOCUMENT_FETCH_FAILED" | "PHOTO_STORAGE_FAILED" | "EDIT_CHAT_FAILED" | "PIXEL_TRACE_STORAGE_FAILED" | "KEY_CHECK_UNAVAILABLE" | "SPEND_LIMIT_CHECK_FAILED" | "CREDIT_CHECK_FAILED" | "WEBHOOK_LOOKUP_FAILED" | "REQUEST_CONTENTS_UNAVAILABLE" | "DOCUMENT_UPLOAD_BUSY" | "PHOTO_UPLOAD_BUSY" | "DISPUTE_PACK_STORAGE_FAILED" | "DISPUTE_PACK_IMPORT_BUSY" | "PIXEL_TRACE_SIGNING_KEY_UNAVAILABLE" | "ASK_TIMEOUT" | "WEBHOOK_URL_INVALID" | "WEBHOOK_EVENTS_INVALID" | "IDEMPOTENCY_KEY_REUSED" | "LOGO_NOT_PNG" | "LOGO_DAMAGED" | "LOGO_SIZE" | "LOGO_NOT_TRANSPARENT" | "SCAN_NOT_ALLOWED" | "SCAN_UNREACHABLE" | "SCAN_TIMED_OUT" | "SCAN_TOO_LARGE" | "SCHEMA_STORAGE_FULL" | "SCHEMA_INVALID" | "CATEGORY_INVALID" | "TOO_MANY_CATEGORIES" | "NOTHING_TO_PUBLISH" | "PUBLISH_INVALID" | "DOCUMENT_UNREADABLE" | "TOO_MANY_PHOTOS" | "PHOTOS_REFUSED" | "PHOTOS_NOT_FOUND" | "CATEGORY_NOT_FOUND" | "UNKNOWN_QUESTION" | "PHOTOS_REQUIRED" | "REWRITE_NO_FIELDS" | "UNKNOWN_FIELD" | "RULE_CANNOT_DELIVER" | "PHOTO_URL_REFUSED" | "CAPTURE_URL_NOT_ALLOWED" | "CAPTURE_NOT_A_LISTING" | "CAPTURE_FETCH_FAILED" | "DISPUTE_PACK_TOO_LARGE" | "PIXEL_TRACE_PHOTO_REFUSED" | "PIXEL_TRACE_NOT_JPEG" | "DOCUMENT_UPLOAD_TIMEOUT" | "PHOTO_UPLOAD_TIMEOUT" | "DOCUMENT_TYPE_NOT_SUPPORTED" | "PIXEL_TRACE_CONTENT_TYPE" | "RELEASE_REVOKED" | "RELEASE_EXPIRED" | "SELLER_LINK_EXPIRED" | "SELLER_LINK_REVOKED" | "PIXEL_TRACE_CAPTURE_CLOSED" | "PIXEL_TRACE_SHOT_EXPIRED";
+  code: "SAFEGUARD_TIMED_OUT" | "ORBIT_TIMED_OUT" | "ORBIT_STOPPED" | "ORBIT_UNFINISHED" | "ORBIT_NO_CATEGORY" | "ORBIT_PHOTOS_DONT_MATCH" | "ORBIT_MODEL_FAILED" | "AI_PROVIDERS_BLOCKED" | "CURRENCY_NOT_IN_SCHEMA" | "SAFEGUARD_BUSY" | "SAFEGUARD_UNFINISHED" | "SAFEGUARD_MODEL_FAILED" | "BYO_PROVIDER_ERROR" | "SAFEGUARD_STOPPED" | "SAFEGUARD_NOT_SAVED" | "DISPUTE_PACK_MODEL_FAILED" | "DISPUTE_PACK_PDF_TOO_LARGE" | "DISPUTE_PACK_PDF_TOO_LONG" | "TEST_AI_MODE_MISMATCH" | "INVALID_TEST_AI_MODE" | "MARKETPLACE_ID_REQUIRED" | "INVALID_ADDRESS" | "QUERY_PARAMETER_REPEATED" | "INVALID_JSON" | "INVALID_FIELD" | "INVALID_SETTING" | "INVALID_IDEMPOTENCY_KEY" | "MESSAGE_CHECK_FIELD_INVALID" | "INVALID_BODY" | "MESSAGE_CHECK_RECEIPT_INVALID" | "MESSAGE_CHECK_POLICY_INVALID" | "INVALID_TOOL" | "INVALID_PROFILE_LABEL" | "CANNOT_DELETE_DEFAULT_PROFILE" | "PROMPT_SLOT_EMPTY" | "PROMPT_SLOT_TOO_LONG" | "INVALID_EVENT_SOURCE" | "INVALID_DAYS" | "NO_TRAFFIC_YET" | "INVALID_DECISION_OPTION" | "INVALID_LISTING_REF" | "INVALID_OUTCOME" | "INVALID_OUTCOME_SOURCE" | "INVALID_PRICE_PENCE" | "ZDR_SIMULATION_UNAVAILABLE" | "EMPTY_QUESTION" | "INVALID_MONITORING_RANGE" | "SPEND_LIMITS_REJECTED" | "INVALID_FAILURES" | "INVALID_REQUEST_FILTERS" | "INVALID_REQUEST_ID" | "LOG_EXPORT_TOO_LARGE" | "ASK_QUESTION_MISSING" | "ASK_QUESTION_INVALID" | "ASK_QUESTION_TOO_LONG" | "ASK_ACCOUNT_ID_INVALID" | "ASK_PRICE_INVALID" | "ASK_QUOTES_INVALID" | "MODEL_TIER_INVALID" | "INVALID_ITEM" | "ASK_ITEM_ID_NOT_ALLOWED" | "ASK_CHATS_OFF" | "ASK_ITEM_LOOKUP_NOT_CONFIGURED" | "INVALID_ITEM_SOURCE" | "INVALID_LIMIT" | "INVALID_DOCUMENT_TAGS" | "DOCUMENT_TITLE_MISSING" | "DOCUMENT_CONTENT_MISSING" | "DOCUMENT_FILE_MISSING" | "INVALID_UPLOAD" | "DOCUMENT_TITLE_TOO_LONG" | "DOCUMENT_ADDRESS_NOT_ALLOWED" | "DOCUMENT_EMPTY" | "DOCUMENT_NOT_HTML" | "DECISION_MISSING" | "NOT_A_FORM" | "NO_PHOTOS" | "NOTHING_TO_LIST" | "NOTES_TOO_SHORT" | "NOTES_TOO_LONG" | "LISTING_REQUIRED" | "CATEGORY_REQUIRED" | "INVALID_LISTING" | "NOTHING_TO_DO" | "QUERY_PARAMETER_UNKNOWN" | "PIXEL_TRACE_LISTING_ID_INVALID" | "MODEL_TIER_NOT_SUPPORTED" | "PIXEL_TRACE_NO_PHOTO" | "PIXEL_TRACE_CONFIRM_INVALID" | "PIXEL_TRACE_LISTING_URL_INVALID" | "PIXEL_TRACE_DEVICE_KEY_INVALID" | "PIXEL_TRACE_SHOT_INVALID" | "PIXEL_TRACE_UPLOAD_CUT_SHORT" | "PIXEL_TRACE_UPLOAD_INCOMPLETE" | "PIXEL_TRACE_EVIDENCE_INVALID" | "MISSING_API_KEY" | "UNAUTHORIZED" | "KEY_REVOKED" | "KEY_EXPIRED" | "SIGNATURE_REQUIRED" | "SIGNATURE_INVALID" | "SIGNATURE_EXPIRED" | "OUT_OF_CREDITS" | "BUSINESS_SUSPENDED" | "LIVE_KEYS_OFF" | "KEY_NOT_ALLOWED" | "WEBHOOK_TEST_ONLY" | "WEBHOOK_STREAM_TEST_ONLY" | "EMBED_SESSION_ZDR_MESSAGE_CHECK_ONLY" | "ASK_TURNED_OFF" | "REVIEW_MODE_NEEDS_DASHBOARD" | "DOCUMENT_DECISION_NEEDS_DASHBOARD" | "ORBIT_TURNED_OFF" | "SAFEGUARD_TURNED_OFF" | "DISPUTE_PACK_OFF_DASHBOARD_ONLY" | "EMAIL_SETTINGS_DASHBOARD_ONLY" | "PIXEL_TRACE_TURNED_OFF" | "PIXEL_TRACE_TEST_KEY_ONLY" | "PIXEL_TRACE_PHONE_ONLY" | "PIXEL_TRACE_MOVE_CODE_WRONG" | "PIXEL_TRACE_MOVE_LOCKED" | "PIXEL_TRACE_SIGNATURE_INVALID" | "KEY_LINK_NOT_FOR_BROWSERS" | "MARKETPLACE_NOT_FOUND" | "WRONG_SHOP" | "NOT_FOUND" | "REQUEST_NOT_FOUND" | "ASK_CONVERSATION_NOT_FOUND" | "ASK_ITEM_NOT_FOUND" | "ORBIT_LISTING_NOT_FOUND" | "DISPUTE_PACK_NO_EVIDENCE" | "UNSUBSCRIBE_LINK_INVALID" | "TEAM_ADDRESS_LINK_INVALID" | "METHOD_NOT_ALLOWED" | "SIGNATURE_REPLAYED" | "WEBHOOK_LIMIT" | "IDEMPOTENCY_KEY_IN_USE" | "WEBHOOK_UPDATE_INVALID" | "PROFILE_EXISTS" | "PROMPT_SLOT_LOCKED" | "PROMPT_HARNESS_FROZEN" | "INTEGRATION_WATCHDOG_ACTIVE" | "SLOT_IN_COOLDOWN" | "REVISION_ALREADY_DECIDED" | "DISPUTE_EVIDENCE_HELD" | "LAST_MARKETPLACE" | "SETTINGS_CONFLICT" | "ASK_NO_DOCUMENTS" | "ASK_NO_ITEM_SOURCE" | "DOCUMENT_LIMIT_REACHED" | "DOCUMENT_NOT_A_WEB_PAGE" | "VERSION_NOT_WAITING" | "ORBIT_NO_SCHEMA" | "PRICING_OFF" | "SAFEGUARD_OFF" | "LISTING_NOT_READY" | "ORBIT_PROCESSING_EXPIRED" | "OUTCOME_ALREADY_REPORTED" | "MONITORING_OFF" | "REQUEST_REFUSED" | "NO_CHANGES" | "EDIT_CHAT_OFF" | "NO_PROPOSED_CHANGE" | "CHANGE_NOT_APPLIED" | "SAFEGUARD_NO_SCHEMA" | "ORBIT_LISTING_NOT_READY" | "REVIEW_NOT_READY" | "NO_OPEN_QUESTIONS" | "TOO_MANY_ANSWER_ROUNDS" | "DISPUTE_PACK_OFF" | "BATCH_ALREADY_STORING" | "ORDER_EXISTS" | "MESSAGE_EXISTS" | "ORDER_OTHER_LISTING" | "DISPUTE_EXISTS" | "EVIDENCE_CHANGED" | "REPORT_NOT_READY" | "DISPUTE_CLOSED" | "REPORT_ALREADY_WRITING" | "EMAIL_SENDING_OFF" | "PIXEL_TRACE_TEST_GROUPS_FULL" | "PIXEL_TRACE_GROUP_FULL" | "PIXEL_TRACE_TEST_PHOTOS_FULL" | "PIXEL_TRACE_PHOTOS_CHANGED" | "PIXEL_TRACE_TOO_FEW_PHOTOS" | "PIXEL_TRACE_NOT_CONFIRMED" | "PIXEL_TRACE_RETRACTED" | "PIXEL_TRACE_PREFIX_RESERVED" | "PIXEL_TRACE_PREFIX_TAKEN" | "PIXEL_TRACE_LINK_ALREADY_OPENED" | "PIXEL_TRACE_CAMERA_NOT_OPENED" | "PIXEL_TRACE_STILL_SENDING" | "PIXEL_TRACE_SHOT_USED" | "KEY_LINK_NOT_READY" | "KEY_LINK_ALREADY_CONNECTED" | "BODY_TOO_LARGE" | "LOGO_TOO_LARGE" | "CSS_TOO_LARGE" | "SCHEMA_TOO_LARGE" | "SCHEMA_EXPORT_TOO_LARGE" | "DOCUMENT_FILE_TOO_LARGE" | "DOCUMENT_TOO_LARGE" | "DOCUMENTS_FULL" | "PHOTOS_TOO_LARGE" | "PIXEL_TRACE_TOO_LARGE" | "RATE_LIMITED" | "TEST_DAILY_CAP_REACHED" | "SPEND_LIMIT_REACHED" | "WEBHOOK_STREAM_LIMIT" | "WEBHOOK_TEST_QUEUE_FULL" | "MONTHLY_EDIT_CAP_REACHED" | "ASK_CHAT_TOO_FAST" | "DOCUMENT_UPLOAD_LIMIT" | "DOCUMENT_REFRESH_TOO_SOON" | "PHOTO_UPLOAD_BUSINESS_BUSY" | "TOO_MANY_ATTEMPTS" | "PIXEL_TRACE_TOO_MANY_REQUESTS" | "INTERNAL" | "SCHEMA_INTEGRITY" | "ORBIT_LISTING_UNREADABLE" | "PIXEL_TRACE_PHOTO_FAILED" | "KEY_LINK_UNREADABLE_KEY" | "BACKEND_UNAVAILABLE" | "ASK_ITEM_LOOKUP_FAILED" | "ASK_MODEL_FAILED" | "ASK_EMPTY_ANSWER" | "DOCUMENT_FETCH_FAILED" | "PHOTO_STORAGE_FAILED" | "EDIT_CHAT_FAILED" | "PIXEL_TRACE_STORAGE_FAILED" | "KEY_CHECK_UNAVAILABLE" | "SPEND_LIMIT_CHECK_FAILED" | "CREDIT_CHECK_FAILED" | "WEBHOOK_LOOKUP_FAILED" | "REQUEST_CONTENTS_UNAVAILABLE" | "DOCUMENT_UPLOAD_BUSY" | "PHOTO_UPLOAD_BUSY" | "DISPUTE_PACK_STORAGE_FAILED" | "DISPUTE_PACK_IMPORT_BUSY" | "PIXEL_TRACE_SIGNING_KEY_UNAVAILABLE" | "ASK_TIMEOUT" | "WEBHOOK_URL_INVALID" | "WEBHOOK_EVENTS_INVALID" | "IDEMPOTENCY_KEY_REUSED" | "LOGO_NOT_PNG" | "LOGO_DAMAGED" | "LOGO_SIZE" | "LOGO_NOT_TRANSPARENT" | "SCAN_NOT_ALLOWED" | "SCAN_UNREACHABLE" | "SCAN_TIMED_OUT" | "SCAN_TOO_LARGE" | "SCHEMA_STORAGE_FULL" | "SCHEMA_INVALID" | "CATEGORY_INVALID" | "TOO_MANY_CATEGORIES" | "NOTHING_TO_PUBLISH" | "PUBLISH_INVALID" | "DOCUMENT_UNREADABLE" | "TOO_MANY_PHOTOS" | "PHOTOS_REFUSED" | "PHOTOS_NOT_FOUND" | "CATEGORY_NOT_FOUND" | "UNKNOWN_QUESTION" | "PHOTOS_REQUIRED" | "REWRITE_NO_FIELDS" | "UNKNOWN_FIELD" | "RULE_CANNOT_DELIVER" | "PHOTO_URL_REFUSED" | "CAPTURE_URL_NOT_ALLOWED" | "CAPTURE_NOT_A_LISTING" | "CAPTURE_FETCH_FAILED" | "DISPUTE_PACK_TOO_LARGE" | "PIXEL_TRACE_PHOTO_REFUSED" | "PIXEL_TRACE_NOT_JPEG" | "DOCUMENT_UPLOAD_TIMEOUT" | "PHOTO_UPLOAD_TIMEOUT" | "DOCUMENT_TYPE_NOT_SUPPORTED" | "PIXEL_TRACE_CONTENT_TYPE" | "RELEASE_REVOKED" | "RELEASE_EXPIRED" | "SELLER_LINK_EXPIRED" | "SELLER_LINK_REVOKED" | "PIXEL_TRACE_CAPTURE_CLOSED" | "PIXEL_TRACE_SHOT_EXPIRED";
   tryThis: string;
   where: string;
   requestId: string;
@@ -1014,6 +1013,7 @@ export interface PcificPaths {
         quotes?: boolean;
         modelTier?: string | null;
         conversationId?: string | null;
+        listingRef?: string | null;
         buyer?: {
           accountId?: string | null;
         } | null;
@@ -2045,7 +2045,7 @@ export interface PcificPaths {
       };
     };
     get: {
-      query?: {
+      query: {
         listingRef: string;
         marketplaceId?: string;
       };
@@ -3670,6 +3670,12 @@ export interface PcificPaths {
         liveVersion: number | null;
         version: JsonObject;
         tryThis: string;
+        rechecks: {
+          included: number;
+          used: number;
+          left: number;
+          charged: boolean;
+        };
         testAiStub?: boolean;
       };
     };
@@ -3733,6 +3739,12 @@ export interface PcificPaths {
         liveVersion: number | null;
         version: JsonObject;
         tryThis: string;
+        rechecks: {
+          included: number;
+          used: number;
+          left: number;
+          charged: boolean;
+        };
         testAiStub?: boolean;
       };
     };
@@ -4359,6 +4371,39 @@ export interface PcificPaths {
         notesMinLength?: number | null;
         notesMaxLength?: number | null;
         warnings: Array<string>;
+      };
+    };
+  };
+  "/api/v1/outcomes": {
+    post: {
+      body: {
+        listingRef: string;
+        outcome: string;
+        reason?: string;
+        pricePence?: number;
+        currency?: string;
+        source?: string;
+        tool?: string;
+        profileKey?: string;
+      };
+      response: {
+        outcome: {
+          id: string;
+          listingRef: string;
+          tool: string;
+          profileKey: string;
+          outcome: string;
+          source: string;
+          reason: string | null;
+          pricePence: number | null;
+          currency: string;
+          telemetryEventId: string | null;
+          createdAt: string;
+        };
+        tool: string;
+        profileKey: string;
+        telemetryEventId: string;
+        vaccine: JsonObject | null;
       };
     };
   };
@@ -5088,6 +5133,1683 @@ export interface PcificPaths {
       };
     };
   };
+  "/api/v1/prompt-harness/anchors": {
+    get: {
+      response: {
+        anchors: Array<{
+          id: string;
+          tool: string;
+          profileKey: string;
+          ring: string;
+          pinned: boolean;
+          label: string;
+          inputPayload: JsonValue;
+          cachedBaselineOutput: string;
+          createdAt?: string;
+        }>;
+      };
+    };
+    post: {
+      body: {
+        tool: string;
+        profileKey: string;
+        ring: string;
+        pinned: boolean;
+        label: string;
+        inputPayload: JsonValue;
+        cachedBaselineOutput: string;
+      };
+      response: {
+        anchor: {
+          id: string;
+          tool: string;
+          profileKey: string;
+          ring: string;
+          pinned: boolean;
+          label: string;
+          inputPayload: JsonValue;
+          cachedBaselineOutput: string;
+          createdAt?: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/anchors/{id}": {
+    delete: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        deleted: boolean;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/ask-shop": {
+    post: {
+      body: {
+        question: string;
+        days?: number;
+      };
+      response: {
+        question: string;
+        answer: string;
+        metrics: JsonObject;
+        citations: Array<{
+          kind: string;
+          listingRef?: string | null;
+          tool?: string;
+          question?: string;
+        }>;
+        actions: Array<{
+          type: string;
+          label: string;
+          listingRef?: string;
+          endpoint?: string;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/coaching": {
+    get: {
+      query?: {
+        category?: string;
+        tool?: string;
+        days?: number;
+      };
+      response: {
+        days: number;
+        totalMissingInfoEvents: number;
+        falsePromptEditsTriggered: number;
+        tips: Array<{
+          category: string;
+          categoryLabel: string;
+          missingDetail: string;
+          tip: string;
+          occurrences: number;
+          sharePercent: number;
+          sampleListingRefs: Array<string>;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/context/{listingRef}": {
+    get: {
+      pathParams: {
+        listingRef: string;
+      };
+      response: {
+        listingRef: string;
+        category: string;
+        facts: {
+          pixelTrace: Array<{
+            captureId: string;
+            code: string;
+            status: string;
+            listingTitle: string | null;
+            photoCount: number;
+            copiedPhotoMatches: number;
+            dropoffStep: string | null;
+            createdAt: string;
+          }>;
+          disputePack: Array<{
+            id: string;
+            disputeRef: string;
+            reason: string;
+            status: string;
+            outcome: string | null;
+            createdAt: string;
+            closedAt: string | null;
+          }>;
+          sharedPolicies: Array<{
+            id: string;
+            category: string;
+            title: string;
+            policyText: string;
+            sourceTool: string;
+            sourceRevisionId: string | null;
+            appliedTools: Array<string>;
+            active: boolean;
+            createdAt: string;
+            updatedAt: string;
+          }>;
+        };
+        outcomes: Array<{
+          id: string;
+          listingRef: string;
+          tool: string;
+          profileKey: string;
+          outcome: string;
+          source: string;
+          reason: string | null;
+          pricePence: number | null;
+          currency: string;
+          telemetryEventId: string | null;
+          createdAt: string;
+        }>;
+        timeline: Array<{
+          kind: string;
+          tool: string;
+          createdAt: string;
+          detail?: JsonObject | null;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/decisions/email-reply": {
+    post: {
+      body: {
+        replyToken?: string;
+        to?: string;
+        body?: string;
+        text?: string;
+      };
+      response: {
+        revision: {
+          id: string;
+          slotId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          status: string;
+          fixability: string;
+          previousText: string;
+          proposedText: string;
+          diffLines: Array<{
+            kind: string;
+            text: string;
+          }>;
+          rationale: string;
+          incidentSummary: string;
+          ownerOptions: Array<{
+            id: string;
+            title: string;
+            summary: string;
+            recommended: boolean;
+          }> | null;
+          ownerRecommendation: string | null;
+          ownerSelectedOption: string | null;
+          ownerCustomInput: string | null;
+          ownerDecidedAt: string | null;
+          ownerDecidedVia: string | null;
+          verificationReport: JsonObject | null;
+          shadowStats: JsonObject | null;
+          canaryStats: JsonObject | null;
+          impactReceipt: JsonObject | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/doc-suggestions": {
+    get: {
+      query?: {
+        marketplaceId?: string;
+      };
+      response: {
+        suggestions: Array<{
+          id: string;
+          topicKey: string;
+          title: string;
+          bodyMarkdown: string;
+          sampleQuestions: Array<string>;
+          occurrenceCount: number;
+          status: string;
+          publishedDocumentId: string | null;
+          createdAt: string;
+          updatedAt: string;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/doc-suggestions/{id}/dismiss": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        suggestion: {
+          id: string;
+          topicKey: string;
+          title: string;
+          bodyMarkdown: string;
+          sampleQuestions: Array<string>;
+          occurrenceCount: number;
+          status: string;
+          publishedDocumentId: string | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/doc-suggestions/{id}/publish": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      query?: {
+        marketplaceId?: string;
+      };
+      response: {
+        suggestion: {
+          id: string;
+          topicKey: string;
+          title: string;
+          bodyMarkdown: string;
+          sampleQuestions: Array<string>;
+          occurrenceCount: number;
+          status: string;
+          publishedDocumentId: string | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+        documentId: string;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/evaluate": {
+    post: {
+      body: {
+        tool: string;
+        profileKey?: string;
+        listingRef?: string;
+        conversationRef?: string;
+        inputText: string;
+        outputText: string;
+        customerReaction?: string;
+        eventSource?: string;
+        images?: Array<string>;
+        forceCheck?: boolean;
+      };
+      response: {
+        event: {
+          id: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string | null;
+          slotVersion: number | null;
+          variant: string;
+          listingRef: string | null;
+          conversationRef: string | null;
+          eventSource: string;
+          isError: number;
+          severity: number;
+          urgencyPoints: number;
+          customerFrustration: number;
+          attribution: string;
+          customerIntent: string;
+          redactedInput: string | null;
+          redactedOutput: string | null;
+          customerReaction: string | null;
+          dismissedAsNotAnIssue: boolean;
+          createdAt: string;
+        };
+        triggeredRevision: {
+          id: string;
+          slotId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          status: string;
+          fixability: string;
+          previousText: string;
+          proposedText: string;
+          diffLines: Array<{
+            kind: string;
+            text: string;
+          }>;
+          rationale: string;
+          incidentSummary: string;
+          ownerOptions: Array<{
+            id: string;
+            title: string;
+            summary: string;
+            recommended: boolean;
+          }> | null;
+          ownerRecommendation: string | null;
+          ownerSelectedOption: string | null;
+          ownerCustomInput: string | null;
+          ownerDecidedAt: string | null;
+          ownerDecidedVia: string | null;
+          verificationReport: JsonObject | null;
+          shadowStats: JsonObject | null;
+          canaryStats: JsonObject | null;
+          impactReceipt: JsonObject | null;
+          createdAt: string;
+          updatedAt: string;
+        } | null;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/events/{id}/dismiss": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        event: {
+          id: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string | null;
+          slotVersion: number | null;
+          variant: string;
+          listingRef: string | null;
+          conversationRef: string | null;
+          eventSource: string;
+          isError: number;
+          severity: number;
+          urgencyPoints: number;
+          customerFrustration: number;
+          attribution: string;
+          customerIntent: string;
+          redactedInput: string | null;
+          redactedOutput: string | null;
+          customerReaction: string | null;
+          dismissedAsNotAnIssue: boolean;
+          createdAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/events/{id}/undismiss": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        event: {
+          id: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string | null;
+          slotVersion: number | null;
+          variant: string;
+          listingRef: string | null;
+          conversationRef: string | null;
+          eventSource: string;
+          isError: number;
+          severity: number;
+          urgencyPoints: number;
+          customerFrustration: number;
+          attribution: string;
+          customerIntent: string;
+          redactedInput: string | null;
+          redactedOutput: string | null;
+          customerReaction: string | null;
+          dismissedAsNotAnIssue: boolean;
+          createdAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/import/preview": {
+    post: {
+      body: {
+        tool: string;
+        sourceKind: string;
+        pastedPrompt?: string;
+      };
+      response: {
+        importRun: {
+          id: string;
+          tool: string;
+          sourceKind: string;
+          mappedChanges: Array<{
+            profileKey: string;
+            slotCode: string;
+            previousText: string;
+            importedText: string;
+            wordCount: number;
+          }>;
+          warnings: Array<string>;
+          status: string;
+          createdAt: string;
+          appliedAt: string | null;
+          undoneAt: string | null;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/import/{id}/apply": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        importRun: {
+          id: string;
+          tool: string;
+          sourceKind: string;
+          mappedChanges: Array<{
+            profileKey: string;
+            slotCode: string;
+            previousText: string;
+            importedText: string;
+            wordCount: number;
+          }>;
+          warnings: Array<string>;
+          status: string;
+          createdAt: string;
+          appliedAt: string | null;
+          undoneAt: string | null;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/import/{id}/undo": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        importRun: {
+          id: string;
+          tool: string;
+          sourceKind: string;
+          mappedChanges: Array<{
+            profileKey: string;
+            slotCode: string;
+            previousText: string;
+            importedText: string;
+            wordCount: number;
+          }>;
+          warnings: Array<string>;
+          status: string;
+          createdAt: string;
+          appliedAt: string | null;
+          undoneAt: string | null;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/imports": {
+    get: {
+      query?: {
+        tool?: string;
+      };
+      response: {
+        imports: Array<{
+          id: string;
+          tool: string;
+          sourceKind: string;
+          mappedChanges: Array<{
+            profileKey: string;
+            slotCode: string;
+            previousText: string;
+            importedText: string;
+            wordCount: number;
+          }>;
+          warnings: Array<string>;
+          status: string;
+          createdAt: string;
+          appliedAt: string | null;
+          undoneAt: string | null;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/insights": {
+    get: {
+      query?: {
+        tool?: string;
+        days?: number;
+        marketplaceId?: string;
+      };
+      response: {
+        summary: {
+          totalEvents: number;
+          errorRate: number;
+          avgFrustration: number;
+          dismissedDriftCount: number;
+          aiMistakeCount: number;
+          customerMissingInfoCount: number;
+          shopPolicyFrictionCount: number;
+          smoothCount: number;
+          frustrationBuckets: Array<number>;
+        };
+        bySlot: Array<{
+          slotId: string | null;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          slotName: string;
+          totalEvents: number;
+          errorCount: number;
+          errorRate: number;
+          avgFrustration: number;
+          urgencyPoints: number;
+          aiMistakeCount: number;
+        }>;
+        byProfile: Array<{
+          tool: string;
+          profileKey: string;
+          label: string;
+          totalEvents: number;
+          errorCount: number;
+          avgFrustration: number;
+        }>;
+        topIntents: Array<{
+          intent: string;
+          count: number;
+          avgFrustration: number;
+        }>;
+        crossToolChains: Array<{
+          listingRef: string;
+          tools: Array<string>;
+          eventCount: number;
+          maxFrustration: number;
+          hasDispute: boolean;
+          summary: string;
+        }>;
+        impactReceipts: Array<{
+          revisionId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          rationale: string;
+          beforeErrorRate: number;
+          afterErrorRate: number;
+          beforeFrustration: number;
+          afterFrustration: number;
+          promotedAt: string;
+        }>;
+        recentEvents: Array<{
+          id: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string | null;
+          slotVersion: number | null;
+          variant: string;
+          listingRef: string | null;
+          conversationRef: string | null;
+          eventSource: string;
+          isError: number;
+          severity: number;
+          urgencyPoints: number;
+          customerFrustration: number;
+          attribution: string;
+          customerIntent: string;
+          redactedInput: string | null;
+          redactedOutput: string | null;
+          customerReaction: string | null;
+          dismissedAsNotAnIssue: boolean;
+          createdAt: string;
+        }>;
+        toolBreakdown?: Array<{
+          tool: string;
+          label: string;
+          kind: string;
+          totalEvents: number;
+          errorCount?: number;
+          smoothCount?: number;
+          smoothRate?: number;
+          avgFrustration?: number;
+          totalCaptures?: number;
+          completedCount?: number;
+          copiedPhotoMatches?: number;
+          dropoffCount?: number;
+          openCount?: number;
+          wonCount?: number;
+          lostCount?: number;
+        }>;
+        sharedPolicies?: Array<{
+          id: string;
+          category: string;
+          title: string;
+          policyText: string;
+          sourceTool: string;
+          sourceRevisionId: string | null;
+          appliedTools: Array<string>;
+          active: boolean;
+          createdAt: string;
+          updatedAt: string;
+        }>;
+        hasApiKeys?: boolean;
+        connectedTools?: Array<string>;
+        zdrTools?: Array<string>;
+        eventCap?: number;
+        eventCapReached?: boolean;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/profiles": {
+    get: {
+      query?: {
+        tool?: string;
+      };
+      response: {
+        profiles: Array<{
+          id: string;
+          tool: string;
+          profileKey: string;
+          label: string;
+          description: string;
+          marketplaceId: string | null;
+          schemaCategory: string | null;
+          appliesToCategories: Array<string>;
+          createdAt: string;
+          slots: Array<{
+            id: string;
+            profileId: string;
+            tool: string;
+            profileKey: string;
+            slotCode: string;
+            slotName: string;
+            jobDescription: string;
+            activeVersion: number;
+            activeText: string;
+            inheritsDefault: boolean;
+            effectiveText: string;
+            wordCap: number;
+            wordCount: number;
+            lockedByRevisionId: string | null;
+            cooldownUntil: string | null;
+            canaryRevisionId: string | null;
+            canaryPercent: number;
+            urgencyPoints: number;
+            updatedAt: string;
+          }>;
+        }>;
+      };
+    };
+    post: {
+      body: {
+        tool: string;
+        profileKey: string;
+        label: string;
+        description: string;
+        cloneFrom?: string;
+        schemaCategory?: string;
+        appliesToCategories?: Array<string>;
+        sparse?: boolean;
+      };
+      response: {
+        profile: {
+          id: string;
+          tool: string;
+          profileKey: string;
+          label: string;
+          description: string;
+          marketplaceId: string | null;
+          schemaCategory: string | null;
+          appliesToCategories: Array<string>;
+          createdAt: string;
+        };
+        slots: Array<{
+          id: string;
+          profileId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          slotName: string;
+          jobDescription: string;
+          activeVersion: number;
+          activeText: string;
+          inheritsDefault: boolean;
+          effectiveText: string;
+          wordCap: number;
+          wordCount: number;
+          lockedByRevisionId: string | null;
+          cooldownUntil: string | null;
+          canaryRevisionId: string | null;
+          canaryPercent: number;
+          urgencyPoints: number;
+          updatedAt: string;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/profiles/sync-schema": {
+    post: {
+      body: {
+        tool?: string;
+      };
+      response: {
+        profiles: Array<{
+          id: string;
+          tool: string;
+          profileKey: string;
+          label: string;
+          description: string;
+          marketplaceId: string | null;
+          schemaCategory: string | null;
+          appliesToCategories: Array<string>;
+          createdAt: string;
+          slots: Array<{
+            id: string;
+            profileId: string;
+            tool: string;
+            profileKey: string;
+            slotCode: string;
+            slotName: string;
+            jobDescription: string;
+            activeVersion: number;
+            activeText: string;
+            inheritsDefault: boolean;
+            effectiveText: string;
+            wordCap: number;
+            wordCount: number;
+            lockedByRevisionId: string | null;
+            cooldownUntil: string | null;
+            canaryRevisionId: string | null;
+            canaryPercent: number;
+            urgencyPoints: number;
+            updatedAt: string;
+          }>;
+        }>;
+        schemaCategoryCount?: number;
+        syncedCategories?: Array<string>;
+        createdCount?: number;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/profiles/{id}": {
+    put: {
+      pathParams: {
+        id: string;
+      };
+      body: {
+        label?: string;
+        description?: string;
+        appliesToCategories?: Array<string>;
+      };
+      response: {
+        profile: {
+          id: string;
+          tool: string;
+          profileKey: string;
+          label: string;
+          description: string;
+          marketplaceId: string | null;
+          schemaCategory: string | null;
+          appliesToCategories: Array<string>;
+          createdAt: string;
+          slots: Array<{
+            id: string;
+            profileId: string;
+            tool: string;
+            profileKey: string;
+            slotCode: string;
+            slotName: string;
+            jobDescription: string;
+            activeVersion: number;
+            activeText: string;
+            inheritsDefault: boolean;
+            effectiveText: string;
+            wordCap: number;
+            wordCount: number;
+            lockedByRevisionId: string | null;
+            cooldownUntil: string | null;
+            canaryRevisionId: string | null;
+            canaryPercent: number;
+            urgencyPoints: number;
+            updatedAt: string;
+          }>;
+        };
+      };
+    };
+    delete: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        deleted: boolean;
+        id: string;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/revisions": {
+    get: {
+      query?: {
+        status?: string;
+        tool?: string;
+      };
+      response: {
+        revisions: Array<{
+          id: string;
+          slotId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          status: string;
+          fixability: string;
+          previousText: string;
+          proposedText: string;
+          diffLines: Array<{
+            kind: string;
+            text: string;
+          }>;
+          rationale: string;
+          incidentSummary: string;
+          ownerOptions: Array<{
+            id: string;
+            title: string;
+            summary: string;
+            recommended: boolean;
+          }> | null;
+          ownerRecommendation: string | null;
+          ownerSelectedOption: string | null;
+          ownerCustomInput: string | null;
+          ownerDecidedAt: string | null;
+          ownerDecidedVia: string | null;
+          verificationReport: JsonObject | null;
+          shadowStats: JsonObject | null;
+          canaryStats: JsonObject | null;
+          impactReceipt: JsonObject | null;
+          createdAt: string;
+          updatedAt: string;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/revisions/{id}": {
+    get: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        revision: {
+          id: string;
+          slotId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          status: string;
+          fixability: string;
+          previousText: string;
+          proposedText: string;
+          diffLines: Array<{
+            kind: string;
+            text: string;
+          }>;
+          rationale: string;
+          incidentSummary: string;
+          ownerOptions: Array<{
+            id: string;
+            title: string;
+            summary: string;
+            recommended: boolean;
+          }> | null;
+          ownerRecommendation: string | null;
+          ownerSelectedOption: string | null;
+          ownerCustomInput: string | null;
+          ownerDecidedAt: string | null;
+          ownerDecidedVia: string | null;
+          verificationReport: JsonObject | null;
+          shadowStats: JsonObject | null;
+          canaryStats: JsonObject | null;
+          impactReceipt: JsonObject | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/revisions/{id}/approve": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        revision: {
+          id: string;
+          slotId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          status: string;
+          fixability: string;
+          previousText: string;
+          proposedText: string;
+          diffLines: Array<{
+            kind: string;
+            text: string;
+          }>;
+          rationale: string;
+          incidentSummary: string;
+          ownerOptions: Array<{
+            id: string;
+            title: string;
+            summary: string;
+            recommended: boolean;
+          }> | null;
+          ownerRecommendation: string | null;
+          ownerSelectedOption: string | null;
+          ownerCustomInput: string | null;
+          ownerDecidedAt: string | null;
+          ownerDecidedVia: string | null;
+          verificationReport: JsonObject | null;
+          shadowStats: JsonObject | null;
+          canaryStats: JsonObject | null;
+          impactReceipt: JsonObject | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/revisions/{id}/decide": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      body: {
+        selectedOption?: string;
+        customInput?: string;
+        propagateSharedPolicy?: boolean;
+      };
+      response: {
+        revision: {
+          id: string;
+          slotId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          status: string;
+          fixability: string;
+          previousText: string;
+          proposedText: string;
+          diffLines: Array<{
+            kind: string;
+            text: string;
+          }>;
+          rationale: string;
+          incidentSummary: string;
+          ownerOptions: Array<{
+            id: string;
+            title: string;
+            summary: string;
+            recommended: boolean;
+          }> | null;
+          ownerRecommendation: string | null;
+          ownerSelectedOption: string | null;
+          ownerCustomInput: string | null;
+          ownerDecidedAt: string | null;
+          ownerDecidedVia: string | null;
+          verificationReport: JsonObject | null;
+          shadowStats: JsonObject | null;
+          canaryStats: JsonObject | null;
+          impactReceipt: JsonObject | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+        sharedPolicies?: Array<{
+          id: string;
+          category: string;
+          title: string;
+          policyText: string;
+          sourceTool: string;
+          sourceRevisionId: string | null;
+          appliedTools: Array<string>;
+          active: boolean;
+          createdAt: string;
+          updatedAt: string;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/revisions/{id}/promote": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        revision: {
+          id: string;
+          slotId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          status: string;
+          fixability: string;
+          previousText: string;
+          proposedText: string;
+          diffLines: Array<{
+            kind: string;
+            text: string;
+          }>;
+          rationale: string;
+          incidentSummary: string;
+          ownerOptions: Array<{
+            id: string;
+            title: string;
+            summary: string;
+            recommended: boolean;
+          }> | null;
+          ownerRecommendation: string | null;
+          ownerSelectedOption: string | null;
+          ownerCustomInput: string | null;
+          ownerDecidedAt: string | null;
+          ownerDecidedVia: string | null;
+          verificationReport: JsonObject | null;
+          shadowStats: JsonObject | null;
+          canaryStats: JsonObject | null;
+          impactReceipt: JsonObject | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/revisions/{id}/reject": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        revision: {
+          id: string;
+          slotId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          status: string;
+          fixability: string;
+          previousText: string;
+          proposedText: string;
+          diffLines: Array<{
+            kind: string;
+            text: string;
+          }>;
+          rationale: string;
+          incidentSummary: string;
+          ownerOptions: Array<{
+            id: string;
+            title: string;
+            summary: string;
+            recommended: boolean;
+          }> | null;
+          ownerRecommendation: string | null;
+          ownerSelectedOption: string | null;
+          ownerCustomInput: string | null;
+          ownerDecidedAt: string | null;
+          ownerDecidedVia: string | null;
+          verificationReport: JsonObject | null;
+          shadowStats: JsonObject | null;
+          canaryStats: JsonObject | null;
+          impactReceipt: JsonObject | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/revisions/{id}/rollback": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        revision: {
+          id: string;
+          slotId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          status: string;
+          fixability: string;
+          previousText: string;
+          proposedText: string;
+          diffLines: Array<{
+            kind: string;
+            text: string;
+          }>;
+          rationale: string;
+          incidentSummary: string;
+          ownerOptions: Array<{
+            id: string;
+            title: string;
+            summary: string;
+            recommended: boolean;
+          }> | null;
+          ownerRecommendation: string | null;
+          ownerSelectedOption: string | null;
+          ownerCustomInput: string | null;
+          ownerDecidedAt: string | null;
+          ownerDecidedVia: string | null;
+          verificationReport: JsonObject | null;
+          shadowStats: JsonObject | null;
+          canaryStats: JsonObject | null;
+          impactReceipt: JsonObject | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/revisions/{id}/simulate": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        revisionId: string;
+        tool: string;
+        profileKey: string;
+        slotCode: string;
+        totalEventsAnalyzed: number;
+        totalDisputes: number;
+        totalHonestListings: number;
+        options: Array<{
+          optionKey: string;
+          label: string;
+          summary: string;
+          recommended: boolean;
+          disputesCaught: number;
+          totalDisputes: number;
+          catchRatePercent: number;
+          honestListingsAffected: number;
+          totalHonestListings: number;
+          honestAffectedPercent: number;
+          protectedPence: number;
+          currency: string;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/roi": {
+    get: {
+      query?: {
+        days?: number;
+        marketplaceId?: string;
+      };
+      response: {
+        days: number;
+        currency: string;
+        confirmedPence: number;
+        blockedRiskPence: number;
+        totalsByCurrency?: JsonObject;
+        unpricedBlockedCount: number;
+        receipts: Array<{
+          id: string;
+          category: string;
+          tool: string;
+          listingRef: string;
+          proofSummary: string;
+          amountPence: number;
+          currency: string;
+          occurredAt: string;
+        }>;
+        improvements: Array<{
+          revisionId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          rationale: string;
+          beforeSampleSize: number;
+          afterSampleSize: number;
+          minSampleSize: number;
+          beforeErrorRate: number;
+          afterErrorRate: number;
+          errorRateDelta: number;
+          ready: boolean;
+          status: string;
+          promotedAt: string;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/schema-suggestions": {
+    get: {
+      query?: {
+        tool?: string;
+        status?: string;
+      };
+      response: {
+        suggestions: Array<{
+          id: string;
+          tool: string;
+          categoryName: string;
+          fieldPath: string;
+          changeKind: string;
+          previousDescription: string | null;
+          proposedDescription: string;
+          proposedFieldSchema: JsonObject | null;
+          developerSnippet: string | null;
+          rationale: string;
+          incidentSummary: string;
+          status: string;
+          publishedSchemaVersion: number | null;
+          sourceEventIds: Array<string>;
+          createdAt: string;
+          updatedAt: string;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/schema-suggestions/analyze": {
+    post: {
+      body: {
+        tool?: string;
+        categoryName?: string;
+      };
+      response: {
+        suggestions: Array<{
+          id: string;
+          tool: string;
+          categoryName: string;
+          fieldPath: string;
+          changeKind: string;
+          previousDescription: string | null;
+          proposedDescription: string;
+          proposedFieldSchema: JsonObject | null;
+          developerSnippet: string | null;
+          rationale: string;
+          incidentSummary: string;
+          status: string;
+          publishedSchemaVersion: number | null;
+          sourceEventIds: Array<string>;
+          createdAt: string;
+          updatedAt: string;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/schema-suggestions/{id}/apply": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      body: {
+        publish?: boolean;
+      };
+      response: {
+        suggestion: {
+          id: string;
+          tool: string;
+          categoryName: string;
+          fieldPath: string;
+          changeKind: string;
+          previousDescription: string | null;
+          proposedDescription: string;
+          proposedFieldSchema: JsonObject | null;
+          developerSnippet: string | null;
+          rationale: string;
+          incidentSummary: string;
+          status: string;
+          publishedSchemaVersion: number | null;
+          sourceEventIds: Array<string>;
+          createdAt: string;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/schema-suggestions/{id}/dismiss": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        suggestion: {
+          id: string;
+          tool: string;
+          categoryName: string;
+          fieldPath: string;
+          changeKind: string;
+          previousDescription: string | null;
+          proposedDescription: string;
+          proposedFieldSchema: JsonObject | null;
+          developerSnippet: string | null;
+          rationale: string;
+          incidentSummary: string;
+          status: string;
+          publishedSchemaVersion: number | null;
+          sourceEventIds: Array<string>;
+          createdAt: string;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/settings": {
+    get: {
+      response: {
+        settings: {
+          autonomyLevel: number;
+          frozen: boolean;
+          monthlyEditCap: number;
+          editsThisMonth: number;
+          editsMonthKey: string;
+          ownerEmail: string | null;
+          shareAnonymousShields: boolean;
+          updatedAt: string;
+        };
+      };
+    };
+    put: {
+      body: {
+        autonomyLevel?: number;
+        frozen?: boolean;
+        monthlyEditCap?: number;
+        ownerEmail?: string | null;
+        shareAnonymousShields?: boolean;
+      };
+      response: {
+        settings: {
+          autonomyLevel: number;
+          frozen: boolean;
+          monthlyEditCap: number;
+          editsThisMonth: number;
+          editsMonthKey: string;
+          ownerEmail: string | null;
+          shareAnonymousShields: boolean;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/shields": {
+    get: {
+      response: {
+        shields: Array<{
+          id: string;
+          signatureKey: string;
+          tool: string;
+          slotCode: string;
+          title: string;
+          summary: string;
+          proposedRule: string;
+          proposedWordCount: number;
+          contributorCount: number;
+          observationCount: number;
+          applied?: boolean;
+          appliedRevisionId?: string | null;
+          updatedAt: string;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/shields/{id}/apply": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        shieldId: string;
+        revision: {
+          id: string;
+          slotId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          status: string;
+          fixability: string;
+          previousText: string;
+          proposedText: string;
+          diffLines: Array<{
+            kind: string;
+            text: string;
+          }>;
+          rationale: string;
+          incidentSummary: string;
+          ownerOptions: Array<{
+            id: string;
+            title: string;
+            summary: string;
+            recommended: boolean;
+          }> | null;
+          ownerRecommendation: string | null;
+          ownerSelectedOption: string | null;
+          ownerCustomInput: string | null;
+          ownerDecidedAt: string | null;
+          ownerDecidedVia: string | null;
+          verificationReport: JsonObject | null;
+          shadowStats: JsonObject | null;
+          canaryStats: JsonObject | null;
+          impactReceipt: JsonObject | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/shields/{id}/preview": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        shieldId: string;
+        signatureKey: string;
+        tool: string;
+        slotCode: string;
+        passed: boolean;
+        anchorsChecked: number;
+        bleedCount: number;
+        maxDrift: number;
+        proposedRule: string;
+        results: Array<{
+          anchorId: string;
+          label: string;
+          baselineError: number;
+          candidateError: number;
+          drift: number;
+          passed: boolean;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/slots": {
+    get: {
+      query?: {
+        tool?: string;
+        profileKey?: string;
+      };
+      response: {
+        slots: Array<{
+          id: string;
+          profileId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          slotName: string;
+          jobDescription: string;
+          activeVersion: number;
+          activeText: string;
+          inheritsDefault: boolean;
+          effectiveText: string;
+          wordCap: number;
+          wordCount: number;
+          lockedByRevisionId: string | null;
+          cooldownUntil: string | null;
+          canaryRevisionId: string | null;
+          canaryPercent: number;
+          urgencyPoints: number;
+          updatedAt: string;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/slots/{id}": {
+    put: {
+      pathParams: {
+        id: string;
+      };
+      body: {
+        activeText: string;
+        rationale?: string;
+      };
+      response: {
+        slot: {
+          id: string;
+          profileId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          slotName: string;
+          jobDescription: string;
+          activeVersion: number;
+          activeText: string;
+          inheritsDefault: boolean;
+          effectiveText: string;
+          wordCap: number;
+          wordCount: number;
+          lockedByRevisionId: string | null;
+          cooldownUntil: string | null;
+          canaryRevisionId: string | null;
+          canaryPercent: number;
+          urgencyPoints: number;
+          updatedAt: string;
+        };
+        revisionId: string;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/slots/{id}/inherit": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        slot: {
+          id: string;
+          profileId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          slotName: string;
+          jobDescription: string;
+          activeVersion: number;
+          activeText: string;
+          inheritsDefault: boolean;
+          effectiveText: string;
+          wordCap: number;
+          wordCount: number;
+          lockedByRevisionId: string | null;
+          cooldownUntil: string | null;
+          canaryRevisionId: string | null;
+          canaryPercent: number;
+          urgencyPoints: number;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/slots/{id}/trigger-fix": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      body: {
+        incidentSummary?: string;
+      };
+      response: {
+        revision: {
+          id: string;
+          slotId: string;
+          tool: string;
+          profileKey: string;
+          slotCode: string;
+          version: number;
+          status: string;
+          fixability: string;
+          previousText: string;
+          proposedText: string;
+          diffLines: Array<{
+            kind: string;
+            text: string;
+          }>;
+          rationale: string;
+          incidentSummary: string;
+          ownerOptions: Array<{
+            id: string;
+            title: string;
+            summary: string;
+            recommended: boolean;
+          }> | null;
+          ownerRecommendation: string | null;
+          ownerSelectedOption: string | null;
+          ownerCustomInput: string | null;
+          ownerDecidedAt: string | null;
+          ownerDecidedVia: string | null;
+          verificationReport: JsonObject | null;
+          shadowStats: JsonObject | null;
+          canaryStats: JsonObject | null;
+          impactReceipt: JsonObject | null;
+          createdAt: string;
+          updatedAt: string;
+        };
+      };
+    };
+  };
+  "/api/v1/prompt-harness/vaccines": {
+    get: {
+      response: {
+        vaccines: Array<{
+          id: string;
+          listingRef: string;
+          disputeRef: string;
+          lostAmountPence: number | null;
+          currency: string;
+          rootCauseTool: string;
+          rootCauseSlot: string;
+          profileKey: string;
+          autopsySummary: string;
+          revisionId: string | null;
+          verificationReport: JsonObject | null;
+          status: string;
+          createdAt: string;
+          updatedAt: string;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/watchdog": {
+    get: {
+      response: {
+        autoEditGuardActive: boolean;
+        alerts: Array<{
+          id: string;
+          tool: string;
+          signal: string;
+          missingField: string;
+          summary: string;
+          healthyBaselineCount: number;
+          brokenStreakCount: number;
+          status: string;
+          detectedAt: string;
+          resolvedAt: string | null;
+        }>;
+      };
+    };
+  };
+  "/api/v1/prompt-harness/watchdog/{id}/resolve": {
+    post: {
+      pathParams: {
+        id: string;
+      };
+      response: {
+        alert: {
+          id: string;
+          tool: string;
+          signal: string;
+          missingField: string;
+          summary: string;
+          healthyBaselineCount: number;
+          brokenStreakCount: number;
+          status: string;
+          detectedAt: string;
+          resolvedAt: string | null;
+        };
+        autoEditGuardActive: boolean;
+      };
+    };
+  };
   "/api/v1/releases": {
     get: {
       response: {
@@ -5623,6 +7345,15 @@ export interface PcificPaths {
         firstCreated: boolean;
         secret: string;
       };
+    };
+  };
+  "/api/v1/webhooks/stream": {
+    get: {
+      query?: {
+        since?: string;
+        marketplaceId?: string;
+      };
+      response: string;
     };
   };
   "/api/v1/webhooks/{id}": {

@@ -1,6 +1,6 @@
 {
   "name": "pcific",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Zero-dependency CLI to link, scaffold, search, edit, test, and verify PCIFIC integrations",
   "license": "MIT",
   "type": "module",

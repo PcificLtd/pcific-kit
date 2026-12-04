@@ -462,7 +462,7 @@ describe("pcific go-live preflight command", () => {
 
   it("warns if a hardcoded pcific_live_ string literal is found in Package mode", async () => {
     const cwd = makeProjectDir({
-      envLines: ["PCIFIC_TEST_KEY=pcific_test_pkg_hardcoded_123"],
+      envLines: ["PCIFIC_TEST_KEY=pcific_test_example_pkg_123"],
       gitignore: ".env\n",
     });
 
@@ -474,7 +474,7 @@ describe("pcific go-live preflight command", () => {
     mkdirSync(path.join(cwd, "src", "lib"), { recursive: true });
     writeFileSync(
       path.join(cwd, "src", "lib", "pcific.ts"),
-      'import { createPcificClient } from "@pcific/sdk";\nexport const c = createPcificClient({ apiKey: "pcific_live_hardcoded_oops123" });\n',
+      'import { createPcificClient } from "@pcific/sdk";\nexport const c = createPcificClient({ apiKey: "pcific_live_example_hardcoded123" });\n',
       "utf8",
     );
 
@@ -551,7 +551,7 @@ describe("pcific go-live preflight command", () => {
 
   it("includes non-ignored untracked source files in git go-live scans while skipping gitignored files", async () => {
     const cwd = makeProjectDir({
-      envLines: ["PCIFIC_TEST_KEY=pcific_test_git_untracked_123"],
+      envLines: ["PCIFIC_TEST_KEY=pcific_test_example_git_123"],
       gitignore: ".env\nignored-dir/\n",
     });
 
@@ -577,7 +577,7 @@ describe("pcific go-live preflight command", () => {
     mkdirSync(path.join(cwd, "ignored-dir"), { recursive: true });
     writeFileSync(
       path.join(cwd, "ignored-dir", "scratch.ts"),
-      'export const ignoredKey = "pcific_live_ignored_secret999";\n',
+      'export const ignoredKey = "pcific_live_example_ignored999";\n',
       "utf8",
     );
 
@@ -585,7 +585,7 @@ describe("pcific go-live preflight command", () => {
     mkdirSync(path.join(cwd, "src", "routes"), { recursive: true });
     writeFileSync(
       path.join(cwd, "src", "routes", "checkout.ts"),
-      'export const leak = "pcific_live_untracked_secret999";\n',
+      'export const leak = "pcific_live_example_untracked999";\n',
       "utf8",
     );
 

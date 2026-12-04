@@ -15,7 +15,7 @@ Required fields have no `?`; optional fields end with `?`.
   Response (204 No body)
 - `POST /api/v1/listings` - Start an Orbit listing from the seller's notes, details and photos, written into your own listing fields.
   Request (JSON: { notes?: string | null, details?: object | null, images?: string[] | null, category?: string | null, price?: boolean | null, safeguard?: boolean | null, faq?: boolean | null, modelTier?: string | null, listingRef?: string | null, editChat?: boolean | null })
-  Response (202 JSON | text/event-stream: { id: string, status: string, runId: string, processing: boolean, deadlineAt: string | null, parts: object, publishReady: boolean, tryThis: string, warnings: string[], item?: object, pcific?: object, testAiStub?: boolean })
+  Response (200 text/event-stream: <SSE stream> ; 202 JSON: { id: string, status: string, runId: string, processing: boolean, deadlineAt: string | null, parts: object, publishReady: boolean, tryThis: string, warnings: string[], item?: object, pcific?: object, testAiStub?: boolean })
 - `GET /api/v1/listings/{id}` - Where the listing is.
   Response (200 JSON | text/event-stream: { status: "working" | "questions" | "listing" | "failed" | "cancelled", id: string, runId: string, processing: boolean, deadlineAt: string | null, parts: object, publishReady: boolean, tryThis?: string, expiresAt?: string, questions?: object[], warnings?: string[], item?: object, pcific?: object, error?: object, retry?: string, listingRef?: string, version?: integer, versions?: object[], published?: boolean, liveVersion?: integer | null, editChat?: boolean, proposal?: object, testAiStub?: boolean })
 - `POST /api/v1/listings/{id}/answers` - Send the seller's answers to Orbit's questions.
@@ -29,9 +29,9 @@ Required fields have no `?`; optional fields end with `?`.
   Request (JSON: { event: string, changes?: object[], finalListing?: object | null })
   Response (200 JSON: { recorded: boolean, testAiStub?: boolean })
 - `POST /api/v1/listings/{id}/publish` - Publish the newest version of a finished listing.
-  Response (200 JSON: { id: string, runId: string, published: boolean, liveVersion: integer | null, version: object, tryThis: string, testAiStub?: boolean })
+  Response (200 JSON: { id: string, runId: string, published: boolean, liveVersion: integer | null, version: object, tryThis: string, rechecks: object, testAiStub?: boolean })
 - `POST /api/v1/listings/{id}/check` - Check now: Safeguard reviews the newest version without publishing it.
-  Response (200 JSON: { id: string, runId: string, published: boolean, liveVersion: integer | null, version: object, tryThis: string, testAiStub?: boolean })
+  Response (200 JSON: { id: string, runId: string, published: boolean, liveVersion: integer | null, version: object, tryThis: string, rechecks: object, testAiStub?: boolean })
 - `POST /api/v1/listings/{id}/edits` - Save the whole listing as it is now as a new version, at once.
   Request (JSON: { item: object })
   Response (200 JSON: { id: string, runId: string, published: boolean, liveVersion: integer | null, version: object, tryThis: string, testAiStub?: boolean })

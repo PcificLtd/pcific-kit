@@ -12,7 +12,7 @@ Run `npx pcific init` inside your shop's repository to link a test key into `.en
 npx pcific init
 ```
 
-You can also sign in without scaffolding (`npx pcific login`, `whoami`, `logout`), search, preview, and edit any of the 142 PCIFIC API operations, push listing schemas, inspect usage and logs, test signed webhooks locally, or start a local test-key-only MCP server for coding agents:
+You can also sign in without scaffolding (`npx pcific login`, `whoami`, `logout`), search, preview, and edit any of the 192 PCIFIC API operations, push listing schemas, inspect usage and logs, test signed webhooks locally, or start a local test-key-only MCP server for coding agents:
 
 ```bash
 npx pcific login

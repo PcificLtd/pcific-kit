@@ -220,7 +220,7 @@ const HELP_TEXT = [
   "  mock       Run an offline OpenAPI-backed local mock server for development and CI",
   "  go-live    Run production preflight checks and open /dashboard/keys for live key handoff",
   "",
-  "Universal OpenAPI CLI (Cloudflare cf style, all 142 operations):",
+  "Universal OpenAPI CLI (Cloudflare cf style, all 192 operations):",
   "  search     Search all PCIFIC API operations offline (e.g. pcific search \"safeguard settings\")",
   "  api        List, describe, preview (--dry-run), or call any PCIFIC API operation",
   "  schema     Discover Zod/TypeScript/Prisma/JSON schemas, diff, push, and publish",
